@@ -125,7 +125,7 @@ export function HatchGapToleranceField({
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     // An IME owns its Enter/Escape (including the legacy keyCode 229).
-    if (event.isComposing || event.keyCode === 229) return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
       // A typed draft is cancelled here without closing the owner dialog or
       // cancelling the running HATCH tool; an untouched field lets the owner

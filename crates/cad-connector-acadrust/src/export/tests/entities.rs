@@ -19,7 +19,7 @@ pub(crate) use insert_explodes_block_members_with_the_placement::{
     unsupported_kinds_are_dropped_with_stable_codes,
 };
 pub(crate) use line_maps_to_an_exact_dxf_line::{
-    a_construct_line_class_name_export_records_a_named_approximation_and_stays_a_line,
+    a_construct_line_without_a_construct_record_stays_a_line_and_names_the_loss,
     a_single_line_acdbtext_stays_a_text_entity,
     an_acdbmtext_without_a_paragraph_mark_is_still_mtext,
     an_imported_mtext_type_key_wins_over_the_value_content, arc_and_ellipse_and_point_map_exactly,

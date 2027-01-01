@@ -8,6 +8,10 @@
 
 use super::*;
 
+fn p3(x: f64, y: f64, z: f64) -> Point3 {
+    Point3 { x, y, z }
+}
+
 fn xline_entity(id: u128, type_key: &str, start: Point3, end: Point3) -> DbEntity {
     let mut entity = line_entity(id, start, end);
     entity.object.type_key = type_key.into();
@@ -126,7 +130,7 @@ pub(crate) fn the_builder_refuses_a_record_whose_ray_flag_does_not_match_the_typ
         let error = b
             .set_entity_construct_line(
                 EntityId(1),
-                construct(point(0.0, 0.0, 0.0), point(1.0, 0.0, 0.0), ray),
+                construct(p3(0.0, 0.0, 0.0), p3(1.0, 0.0, 0.0), ray),
             )
             .expect_err("a mismatched record must be refused");
         assert!(
@@ -170,7 +174,7 @@ pub(crate) fn the_builder_refuses_a_record_whose_ray_flag_does_not_match_the_typ
 
 #[test]
 pub(crate) fn a_corrupt_construct_payload_is_refused_strictly() {
-    let record = construct(point(0.0, 0.0, 0.0), point(1.0, 0.0, 0.0), false);
+    let record = construct(p3(0.0, 0.0, 0.0), p3(1.0, 0.0, 0.0), false);
     let db = db_with_construct("AcDbXline", record);
     let snapshot = db
         .snapshot(
@@ -220,7 +224,7 @@ pub(crate) fn a_corrupt_construct_payload_is_refused_strictly() {
 pub(crate) fn transform_entity_moves_the_base_and_turns_the_direction_with_the_geometry() {
     let mut db = db_with_construct(
         "AcDbRay",
-        construct(point(1.0, 0.0, 0.0), point(1.0, 0.0, 0.0), true),
+        construct(p3(1.0, 0.0, 0.0), p3(1.0, 0.0, 0.0), true),
     );
     let mut tx = db
         .begin_drawing_transaction("rotate ray", TransactionId(1))
@@ -253,7 +257,7 @@ pub(crate) fn transform_entity_moves_the_base_and_turns_the_direction_with_the_g
 
 #[test]
 pub(crate) fn a_display_only_update_keeps_the_record_and_delete_restore_round_trips_it() {
-    let record = construct(point(0.0, 0.0, 0.0), point(1.0, 0.0, 0.0), false);
+    let record = construct(p3(0.0, 0.0, 0.0), p3(1.0, 0.0, 0.0), false);
     let mut db = db_with_construct("AcDbXline", record.clone());
     // A display-only update (colour) must not clear the retained record.
     let mut tx = db

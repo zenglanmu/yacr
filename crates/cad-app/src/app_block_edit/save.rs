@@ -422,6 +422,7 @@ impl Application {
                     EntityDisplayState {
                         attributes: clone_attributes,
                         visibility: candidate.entity_visibility_membership(original),
+                        construct_line: None,
                     },
                 ));
             }
@@ -543,6 +544,7 @@ impl Application {
                 EntityDisplayState {
                     attributes,
                     visibility: VisibilityMembership::default(),
+                    construct_line: None,
                 },
             ));
             new_clones.push(clone);
@@ -750,6 +752,7 @@ impl Application {
                 EntityDisplayState {
                     attributes: candidate.entity_render_attributes(clone_id),
                     visibility: VisibilityMembership::default(),
+                    construct_line: None,
                 },
             ));
             changes.push((member_id, Some(row)));
@@ -826,6 +829,7 @@ impl Application {
                 EntityDisplayState {
                     attributes,
                     visibility: VisibilityMembership::default(),
+                    construct_line: None,
                 },
             ));
             new_clones.push(clone);
