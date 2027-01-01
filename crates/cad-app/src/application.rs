@@ -38,6 +38,8 @@ impl Application {
             drawing_view_records: BTreeMap::new(),
             // Pending typed WBLOCK bytes for the session's host write.
             wblock_output: None,
+            // Pending typed FLATSHOT EXPORT bytes for the session's host write.
+            flatshot_output: None,
         }
     }
 

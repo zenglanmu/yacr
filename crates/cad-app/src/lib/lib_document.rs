@@ -343,6 +343,10 @@ pub struct Application {
     /// session's host named-file write. Transient handoff, never persisted and
     /// cleared at the start of every WBLOCK command and when taken.
     pub(crate) wblock_output: Option<crate::WBlockOutput>,
+    /// Bytes of the last successful typed `FLATSHOT EXPORT`, awaiting the
+    /// session's host named-file write. Transient handoff, never persisted and
+    /// cleared at the start of every FLATSHOT command and when taken.
+    pub(crate) flatshot_output: Option<crate::FlatShotOutput>,
 }
 impl Default for Application {
     fn default() -> Self {

@@ -478,6 +478,12 @@ pub enum CommandPayload {
     /// `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>] [HIDDEN]`:
     /// one recorded section view of a recorded base/projected view.
     ViewSection(crate::ViewSectionInput),
+    /// `FLATSHOT` typed options (Round 63): `FlatShotInput { mode }` carries
+    /// `REPLACE` (delete the selected sources and insert the reference in one
+    /// transaction) or `EXPORT { path }` (write the flattened result as a
+    /// bounded ASCII DXF; read-only). The bare `FLATSHOT` keeps payload `None`,
+    /// so the Round 62 contract is unchanged.
+    FlatShot(crate::FlatShotInput),
     Make2D(crate::Make2DInput),
     /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
     /// `[PATTERN ANSI31|ANSI32|ANSI37]`: one flat section view with an optional

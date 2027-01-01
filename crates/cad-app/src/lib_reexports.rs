@@ -19,6 +19,10 @@ pub use app_drawing_section::{SectionPattern, SectionViewInput, SECTION_HATCH_SC
 pub use app_drawing_view::DrawingViewInput;
 pub use app_drawing_viewbase::{ViewBaseInput, ViewDetailInput, ViewProjInput, ViewSectionInput};
 pub use app_extended_scale_list::ScaleListCommand;
+pub use app_flatshot::{
+    flatshot_argument_reason, flatshot_path_reason, parse_flatshot_argument, FlatShotInput,
+    FlatShotMode, FlatShotOutput,
+};
 pub use app_make2d::Make2DInput;
 pub use app_make2d::{Make2DPhase, Make2DProgressSnapshot};
 pub use app_weldment::{

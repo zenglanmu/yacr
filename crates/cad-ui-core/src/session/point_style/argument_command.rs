@@ -44,6 +44,11 @@ impl CadSession {
             // `HATCHEDIT <option>` (2026-11-07): the one selected hatch is the
             // input; the typed option travels in the payload.
             HATCHEDIT_SELECTOR => self.hatchedit_argument(argument, text),
+            // `FLATSHOT REPLACE` / `FLATSHOT EXPORT <path.dxf>` (Round 63):
+            // the typed option lines of the flatten command. The session owns
+            // the grammar and the host named-file write; `cad-app` owns the
+            // projection and the bounded DXF bytes.
+            super::super::commands::FLATSHOT_SELECTOR => self.flatshot_argument(argument, text),
             // `HATCH PATTERN|PATTERNFILE …` / `-HATCH …`: the selection is the
             // boundary and the typed pattern name travels in the payload (the
             // `hatchPattern` channel is a closed numeric index).

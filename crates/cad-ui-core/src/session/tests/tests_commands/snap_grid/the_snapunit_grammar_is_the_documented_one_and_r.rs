@@ -34,6 +34,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "CHAMFER",
             "FILLET",
             "HATCHEDIT",
+            // FLATSHOT REPLACE / FLATSHOT EXPORT <path.dxf> typed options (Round 63).
+            "FLATSHOT",
             // HATCH / -HATCH typed pattern-name forms (2026-11-16).
             "HATCH",
             "-HATCH",

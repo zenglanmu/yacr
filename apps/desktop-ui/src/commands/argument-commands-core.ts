@@ -4,6 +4,7 @@ import { isEdgeColorArgument } from './argument-edge-color-grammar.ts';
 import { isGuideArgument } from './argument-guide-grammar.ts';
 import { isSectionPlaneArgument } from './argument-section-grammar.ts';
 import { isHatchEditArgument } from './argument-hatchedit.ts';
+import { FLATSHOT_ARGUMENT_COMMANDS } from './argument-flatshot.ts';
 import { isColorArgument } from './argument-color-grammar.ts';
 import {
   isApertureArgument, isPtypeArgument, isWipeoutFrameArgument,
@@ -111,6 +112,11 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
    * host's.
    */
   HATCHEDIT: Object.freeze({ parse: isHatchEditArgument }),
+  // `FLATSHOT REPLACE` / `FLATSHOT EXPORT <path.dxf>` (Round 63): the typed
+  // options of the real FLATSHOT command. Inserted right after HATCHEDIT so the
+  // record keeps the Rust selector-table order and no tail row moves; the bare
+  // `FLATSHOT` stays the payload-free base command.
+  ...FLATSHOT_ARGUMENT_COMMANDS,
   MEASUREGEOM: Object.freeze({
     parse: (argument: string) => ['DISTANCE', 'ANGLE', 'AREA', 'POLYLINE', 'RADIUS', 'VOLUME']
       .includes(argument.trim().toUpperCase()),

@@ -64,6 +64,11 @@ pub const COLUMN_SELECTOR: &str = "COLUMN";
 pub const THICKEN_SELECTOR: &str = "THICKEN";
 /// `MAKE2D ...`: the typed 2D projection with hidden-line removal.
 pub const MAKE2D_SELECTOR: &str = "MAKE2D";
+/// `FLATSHOT` typed options (Round 63): `REPLACE` (delete the selected sources
+/// and insert the reference in one transaction) or `EXPORT <path.dxf>` (write
+/// the flattened result to a DXF file; read-only). The bare `FLATSHOT` keeps
+/// the Round 62 payload-free path.
+pub const FLATSHOT_SELECTOR: &str = "FLATSHOT";
 /// `RECTANG <width>,<height>` (or space-separated): the typed rectangle extents.
 pub const RECTANG_SELECTOR: &str = "RECTANG";
 /// `SCALE AXES <x> <y> <z>`: the per-axis scale of the current selection.
@@ -371,6 +376,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     CHAMFER_SELECTOR,
     FILLET_SELECTOR,
     HATCHEDIT_SELECTOR,
+    // `FLATSHOT REPLACE` / `FLATSHOT EXPORT <path.dxf>` (Round 63): the typed
+    // option lines of the real FLATSHOT command. Inserted in the middle of the
+    // table (right after HATCHEDIT) so no tail row's relative offset from the
+    // end moves. The bare name keeps the payload-free command path.
+    FLATSHOT_SELECTOR,
     // `HATCH` / `-HATCH`'s typed **pattern-name** forms (`PATTERN <name>`,
     // `PATTERNFILE <path.pat> [<name>]`). The selection stays the boundary; the
     // name rides `CommandPayload::HatchPattern`, because the `hatchPattern`
