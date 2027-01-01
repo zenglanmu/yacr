@@ -1,4 +1,5 @@
-//! Bounded model-document source views: `VIEWBASE`, `VIEWPROJ` and `VIEWUPDATE`.
+//! Bounded model-document source views: `VIEWBASE`, `VIEWPROJ`, `VIEWDETAIL`,
+//! `VIEWSECTION` and `VIEWUPDATE`.
 //!
 //! `VIEWBASE <DIRECTION> [SCALE <factor>] [HIDDEN]` records one base view of
 //! the selected top-model exact sources on the active paper sheet: a fresh
@@ -38,10 +39,44 @@
 //! layer is gone (for example after undoing the creating command) is ignored
 //! by `VIEWUPDATE`/`VIEWPROJ` and never written, while redo restores it.
 //!
-//! `VIEWDETAIL`/`VIEWSECTION` keep their named refusals: this module is a
-//! model-document base/projected/update path, not a replacement for the
-//! existing `DETAILVIEW`/`SECTIONVIEW` geometry entry points.
+//! `VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]` records a detail
+//! view of a circular region of the selected recorded base/projected view
+//! (parent = the selected view-layer entity, or the active sheet's only
+//! base/projected record): the parent's projected rows are re-derived from the
+//! parent's recorded source entities, clipped to the disc around `(x, y)` in
+//! the parent view plane, and written to `VIEW_DETAIL_<n>` together with the
+//! circular border; the paper viewport fits the disc (the recorded `SCALE`
+//! multiplies the automatic fit), the label is `DETAIL <letter>` and the
+//! parent view gets a static `VIEW_DETAILMARK_<n>` viewport-visible boundary
+//! circle + letter marker. `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>]
+//! [SCALE <factor>] [HIDDEN]` records a section view of the same parent: the
+//! parent's projected rows are rigidly rotated so the cut line `A -> B`
+//! becomes the section view's vertical axis
+//! (`p' = ((p-A)·n, -(p-A)·t)` with `t` the unit cut direction and `n` its left
+//! normal, then rotated counter-clockwise by `ANGLE` degrees about `A`) and
+//! clipped to the kept half-plane `x' >= 0` (the left side of `A -> B`); the
+//! surviving exact geometry goes on `SECTION_<layer id>` (the existing
+//! `SECTIONVIEW` ownership/lettering rule counts it, so `SECTION A-A` letters
+//! stay shared and document-wide) with a paper viewport and `SECTION <L>-<L>`
+//! label, and the parent gets a static `CUTMARK_<layer id + 1>` cut line with
+//! two view arrows and two letter labels. `HIDDEN` reuses the bounded `MAKE2D`
+//! HLR pass for the parent direction and writes the hidden runs on the paired
+//! hidden layer (`VIEW_DETAIL_HIDDEN_<n>` / `SECTION_HIDDEN_<id>`). Both
+//! commands are recorded in `tables/drawing-view-records.json` (`.ymodel`
+//! minor 129) with their parent layer, cut/region parameters and letter, and
+//! `VIEWUPDATE` re-derives all of them from the recorded sources.
+//!
+//! Explicit boundary: detail/section views derive from the parent's
+//! **projected view plane** (a 2D cut-away of the parent projection); a true
+//! 3D solid half-space section (depth-aware B-rep cut faces, hatching of the
+//! cut face) is not implemented. `ANGLE` therefore rotates the derived section
+//! rows in the section view plane about the cut start rather than selecting a
+//! hatch angle, and no `PATTERN`/hatch is drawn. A detail/section view cannot
+//! be the parent of another `VIEWDETAIL`/`VIEWSECTION`; `VIEWPROJ` still
+//! re-projects any recorded view's sources.
 
+mod commit;
+mod derived;
 mod geometry;
 mod layout;
 mod records;
@@ -50,18 +85,14 @@ pub(crate) use records::{rows_from_json, rows_to_json};
 
 use std::sync::Arc;
 
-use crate::app_drawing::{layout_row, next_transaction_id};
-use crate::app_drawing_sheet::layout_view_region;
-use crate::app_drawing_view::freeze_layers_in_other_layouts;
+use crate::app_drawing::next_transaction_id;
 use crate::*;
 
-use cad_db::{DbEntity, DrawingDatabase, LayerAttributes, LayerRow, Layout, LayoutRow};
-use cad_domain::{
-    CadError, CadResult, Diagnostic, DocumentId, EntityId, LayerId, LayoutId, ObjectId, SpaceId,
-};
-use cad_history::{
-    drawing_patch, layer_patch, layout_patch, linetype_patch, DrawingPatch, DrawingUndoRecord,
-};
+use cad_db::{DbEntity, DrawingDatabase};
+use cad_domain::{CadError, CadResult, Diagnostic, EntityId, LayerId, LayoutId, ObjectId, SpaceId};
+use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
+
+use commit::{RecordedViewFamily, RecordedViewRequest};
 
 /// `VIEWBASE <direction> [SCALE <factor>] [HIDDEN]` input.
 #[derive(Debug, Clone, PartialEq)]
@@ -86,9 +117,61 @@ pub struct ViewProjInput {
     pub hidden: bool,
 }
 
+/// `VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]` input: the disc
+/// centre and radius in the parent view's projected plane, the paper fit
+/// magnifier (`1.0` = automatic fit) and the optional hidden-line pass.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewDetailInput {
+    pub center: [f64; 2],
+    pub radius: f64,
+    pub scale: f64,
+    pub hidden: bool,
+}
+
+/// `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>] [HIDDEN]`
+/// input: the cut line in the parent view's projected plane, the in-plane
+/// rotation of the derived section rows about the cut start, the paper fit
+/// scale and the optional hidden-line pass.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewSectionInput {
+    pub start: [f64; 2],
+    pub end: [f64; 2],
+    pub angle_deg: f64,
+    pub scale: f64,
+    pub hidden: bool,
+}
+
+/// What a recorded source view represents: the two original projection kinds
+/// and the two derived model-document view kinds. The kind is persisted only
+/// for `Detail`/`Section` rows (minor 129); a legacy row without a `kind` key
+/// decodes to `Base` (no parent) or `Projected` (with a parent).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SourceViewKind {
+    /// `VIEWBASE`: no parent.
+    Base,
+    /// `VIEWPROJ`: a parent base/projected/detail/section view layer.
+    Projected,
+    /// `VIEWDETAIL`: the disc centre + radius in the parent view plane and the
+    /// detail label letter.
+    Detail {
+        center: [f64; 2],
+        radius: f64,
+        letter: char,
+    },
+    /// `VIEWSECTION`: the cut line in the parent view plane, the in-plane
+    /// rotation in degrees (normalized to `[0, 360)`) and the section letter.
+    Section {
+        start: [f64; 2],
+        end: [f64; 2],
+        angle: f64,
+        letter: char,
+    },
+}
+
 /// One recorded model-document view: the runtime authority for `VIEWPROJ`
 /// (parent lookup / recorded source ids) and `VIEWUPDATE` (rebuild), persisted
-/// in `tables/drawing-view-records.json` (minor 127).
+/// in `tables/drawing-view-records.json` (minor 128; detail/section rows add
+/// the minor-129 `kind`/`detail`/`section` keys).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SourceViewRecord {
     /// The visible copy layer (`VIEW_BASE_<n>` / `VIEW_PROJ_<n>`).
@@ -105,6 +188,8 @@ pub(crate) struct SourceViewRecord {
     pub(crate) sources: Vec<EntityId>,
     /// The parent view layer for a `VIEWPROJ` view; `None` for a `VIEWBASE`.
     pub(crate) parent: Option<LayerId>,
+    /// What the view represents and its detail/section geometry parameters.
+    pub(crate) kind: SourceViewKind,
 }
 
 /// The fixed draw order of the paper view label (`VIEWBASE <dir>` /
@@ -311,6 +396,7 @@ impl Application {
             "VIEWBASE",
         )?;
         let sources = resolve_selected_sources(session, command, &drawing)?;
+        let derived = geometry::derive_view_rows(&drawing, &sources, &direction, input.hidden)?;
         let label = format!("VIEWBASE {direction}");
         self.add_recorded_view(RecordedViewRequest {
             command,
@@ -323,6 +409,8 @@ impl Application {
             sources: sources.as_slice(),
             parent: None,
             label: label.as_str(),
+            family: RecordedViewFamily::Source,
+            derived,
         })
     }
 
@@ -392,6 +480,7 @@ impl Application {
                 "the parent view has no recorded source entities",
             ));
         }
+        let derived = geometry::derive_view_rows(&drawing, &sources, &direction, input.hidden)?;
         let label = format!("VIEWPROJ {direction}");
         self.add_recorded_view(RecordedViewRequest {
             command,
@@ -404,261 +493,8 @@ impl Application {
             sources: sources.as_slice(),
             parent: Some(parent.visible_layer),
             label: label.as_str(),
-        })
-    }
-
-    /// The shared tail of `VIEWBASE`/`VIEWPROJ`: derive the rows, allocate the
-    /// layer(s) and entity ids on a candidate, re-fit the sheet bands, commit
-    /// one transaction/undo step and record the view.
-    fn add_recorded_view(&mut self, request: RecordedViewRequest<'_>) -> CadResult<CommandOutcome> {
-        let RecordedViewRequest {
-            command,
-            placement,
-            command_name,
-            code_prefix,
-            direction,
-            scale,
-            hidden,
-            sources,
-            parent,
-            label,
-        } = request;
-        let document_id = command.document;
-        let layout::Placement {
-            layout_id,
-            layout: sheet_layout,
-            records,
-        } = placement;
-        let drawing = self.drawing(document_id)?.clone();
-        let derived = geometry::derive_view_rows(&drawing, sources, direction, hidden)?;
-        if derived.visible.is_empty() && derived.hidden.is_empty() {
-            return Err(invalid(
-                "drawing.view_empty",
-                format!("{command_name} has no drawable geometry"),
-            ));
-        }
-        let row_count = derived.visible.len() + derived.hidden.len();
-        if row_count > geometry::MAX_VIEW_ROWS {
-            return Err(geometry::row_budget_error(
-                derived.visible.len(),
-                derived.hidden.len(),
-            ));
-        }
-        let prefix = if parent.is_some() {
-            "VIEW_PROJ"
-        } else {
-            "VIEW_BASE"
-        };
-        let region = layout_view_region(&drawing, layout_id);
-        let total_views = records.len() + 1;
-        let clips = layout::source_view_clips(region, total_views);
-        let own_clip = clips[total_views];
-        let mut candidate = drawing.clone();
-        let transaction = next_transaction_id();
-        let view_number = layout::next_free_view_number(&candidate, prefix);
-        let visible_name = format!("{prefix}_{view_number}");
-        let hidden_name = format!("{prefix}_HIDDEN_{view_number}");
-        let visible_layer = candidate.next_layer_id();
-        let hidden_layer = hidden.then(|| LayerId(visible_layer.0 + 1));
-        let dashed =
-            hidden.then(|| crate::app_drawing_view_hlr::hidden_dashed_linetype(&mut candidate));
-        let visible_row = crate::app_drawing_view_hlr::layer_row(
-            visible_layer,
-            visible_name.clone(),
-            LayerAttributes::default(),
-        );
-        let hidden_row = hidden_layer.zip(dashed.as_ref()).map(|(id, dashed)| {
-            crate::app_drawing_view_hlr::layer_row(
-                id,
-                hidden_name.clone(),
-                crate::app_drawing_view_hlr::hidden_layer_attributes(&dashed.name),
-            )
-        });
-        let mut layer_rows: Vec<(LayerId, Option<LayerRow>)> =
-            vec![(visible_layer, Some(visible_row.clone()))];
-        if let (Some(id), Some(row)) = (hidden_layer, &hidden_row) {
-            layer_rows.push((id, Some(row.clone())));
-        }
-        let (linetype_changes, linetype_patches) =
-            match dashed.as_ref().and_then(|dashed| dashed.row.clone()) {
-                Some(row) => (
-                    vec![(row.id, Some(row.clone()))],
-                    vec![linetype_patch(row.id, None, Some(row))],
-                ),
-                None => (Vec::new(), Vec::new()),
-            };
-        let mut entities =
-            geometry::build_view_entities(&mut candidate, visible_layer, hidden_layer, &derived);
-        let label_id = candidate.allocate_entity_id();
-        let mut label_entity = crate::app_drawing_section::label(
-            label_id,
-            layout_id,
-            (own_clip.0 .0 + 2.0, own_clip.0 .1 + 2.0),
-            label,
-        );
-        label_entity.draw_order = VIEW_LABEL_ORDER + view_number as i64;
-        entities.push(label_entity);
-        let (view_min, view_max) =
-            crate::app_drawing_view::bounds_of(&entities).ok_or_else(|| {
-                invalid(
-                    "drawing.view_empty",
-                    format!("{command_name} has no drawable geometry"),
-                )
-            })?;
-        let mut new_layers = vec![visible_layer];
-        if let Some(id) = hidden_layer {
-            new_layers.push(id);
-        }
-        let mut viewports = sheet_layout.viewports.clone();
-        let initial_band = clips[0];
-        viewports[0].clip = crate::app_drawing_view::clip(initial_band.0, initial_band.1);
-        if let Some((min, max)) = geometry::top_model_bounds(&drawing) {
-            viewports[0].model_to_paper =
-                crate::app_drawing_view::fit_transform(min, max, initial_band.0, initial_band.1);
-        }
-        for layer in &new_layers {
-            viewports[0].layer_overrides.insert(*layer, true);
-        }
-        for (index, record) in records.iter().enumerate() {
-            let band = clips[index + 1];
-            let mut own_layers = vec![record.visible_layer];
-            if let Some(id) = record.hidden_layer {
-                own_layers.push(id);
-            }
-            let bounds = layout::own_layer_bounds(&drawing, &own_layers);
-            layout::refit_viewport(&mut viewports[index + 1], band, bounds, record.scale);
-            for layer in &new_layers {
-                viewports[index + 1].layer_overrides.insert(*layer, true);
-            }
-        }
-        let new_overrides = layout::freeze_all_existing(&candidate);
-        viewports.push(layout::new_viewport(
-            own_clip,
-            view_min,
-            view_max,
-            scale,
-            new_overrides,
-        ));
-        let plot = drawing.plot_settings(layout_id).cloned();
-        let row = LayoutRow {
-            layout: Layout {
-                id: layout_id,
-                name: sheet_layout.name.clone(),
-                viewports,
-            },
-            plot,
-        };
-        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
-            .iter()
-            .map(|entity| (entity.id, Some(entity.clone())))
-            .collect();
-        let layout_before = layout_row(&candidate, layout_id);
-        let cross = freeze_layers_in_other_layouts(&candidate, layout_id, &new_layers);
-        let mut layout_changes: Vec<(LayoutId, Option<LayoutRow>)> =
-            vec![(layout_id, Some(row.clone()))];
-        layout_changes.extend(
-            cross
-                .iter()
-                .map(|(id, _, after)| (*id, Some(after.clone()))),
-        );
-        let mut change_set = candidate
-            .apply_drawing_changes_with_blocks_display_layers_layouts_styles_and_linetypes(
-                code_prefix,
-                transaction,
-                &[],
-                entity_changes,
-                &[],
-                &layer_rows,
-                &layout_changes,
-                cad_db::StyleTableChanges::default(),
-                &linetype_changes,
-            )?;
-        change_set.scope.header();
-        let after_layout = layout_row(&candidate, layout_id);
-        let mut layout_patches = vec![layout_patch(layout_id, layout_before, after_layout)];
-        layout_patches.extend(
-            cross
-                .into_iter()
-                .map(|(id, before, after)| layout_patch(id, Some(before), Some(after))),
-        );
-        let patches: Vec<DrawingPatch> = entities
-            .iter()
-            .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
-            .collect();
-        let mut layer_patches = vec![layer_patch(visible_layer, None, Some(visible_row))];
-        if let (Some(id), Some(row)) = (hidden_layer, hidden_row) {
-            layer_patches.push(layer_patch(id, None, Some(row)));
-        }
-        self.publish_candidate_with_linetypes(
-            document_id,
-            candidate,
-            DrawingUndoRecord {
-                transaction,
-                label: code_prefix.into(),
-                patches,
-                block_patches: Vec::new(),
-                layer_patches,
-                style_patches: Vec::new(),
-                dim_style_patches: Vec::new(),
-                mleader_style_patches: Vec::new(),
-                layout_patches,
-                merge_key: None,
-            },
-            linetype_patches,
-        )?;
-        self.drawing_view_records.insert(
-            (document_id, layout_id, visible_layer),
-            SourceViewRecord {
-                visible_layer,
-                hidden_layer,
-                direction: direction.to_string(),
-                scale,
-                hidden,
-                sources: sources.to_vec(),
-                parent,
-            },
-        );
-        let mut message = if hidden {
-            format!(
-                "{command_name} {direction}: added view on layers {visible_name}/{hidden_name} \
-                 ({} visible + {} hidden rows) from {} source entity(ies), scale {scale}; the \
-                 view is recorded for VIEWPROJ/VIEWUPDATE and its rows stay static until \
-                 VIEWUPDATE runs",
-                derived.visible.len(),
-                derived.hidden.len(),
-                sources.len()
-            )
-        } else {
-            format!(
-                "{command_name} {direction}: added view on layer {visible_name} ({} rows) from \
-                 {} source entity(ies), scale {scale}; the view is recorded for \
-                 VIEWPROJ/VIEWUPDATE and its rows stay static until VIEWUPDATE runs",
-                derived.visible.len(),
-                sources.len()
-            )
-        };
-        if let Some(parent) = parent {
-            message.push_str(&format!("; parent view layer {}", parent.0));
-        }
-        let mut diagnostics = vec![Diagnostic {
-            object: None,
-            code: format!("{code_prefix}.created"),
-            message,
-        }];
-        crate::app_drawing_view_body::push_source_expansion_diagnostics(
-            &mut diagnostics,
-            command_name,
-            derived.stats,
-        );
-        Ok(CommandOutcome {
-            objects: entities
-                .iter()
-                .map(|entity| ObjectId(entity.id.0))
-                .collect(),
-            changes: Some(Arc::new(change_set)),
-            diagnostics,
-            measurement: None,
-            point_report: None,
+            family: RecordedViewFamily::Source,
+            derived,
         })
     }
 
@@ -671,9 +507,13 @@ impl Application {
     /// longer an exact body / drawable curve is skipped with a named
     /// diagnostic; a view with no usable or no drawable source is left
     /// unchanged with a named skip (the command still succeeds). A budget
-    /// refusal (`viewbase.budget` / `drawing.view_hlr_budget`) refuses the
-    /// whole command before anything is written — never a truncated subset.
-    /// With no recorded view the command is a named no-op report.
+    /// refusal (`viewbase.budget` / `viewdetail.budget` / `viewsection.budget`
+    /// / `drawing.view_hlr_budget`) refuses the whole command before anything
+    /// is written — never a truncated subset. Recorded `VIEWDETAIL`/`VIEWSECTION`
+    /// views are re-derived from their recorded parent direction, sources and
+    /// cut/region parameters (the border circle of a detail view is part of its
+    /// derived rows); the paper labels and the parent marker layers stay
+    /// untouched. With no recorded view the command is a named no-op report.
     pub(crate) fn view_update(
         &mut self,
         _session: &SessionState,
@@ -780,12 +620,7 @@ impl Application {
                 });
                 continue;
             }
-            let derived = match geometry::derive_view_rows(
-                &candidate,
-                &usable,
-                &record.direction,
-                record.hidden,
-            ) {
+            let derived = match derived::derive_record_rows(&candidate, &usable, record) {
                 Ok(derived) => derived,
                 Err(error) if geometry::is_view_empty_error(&error) => {
                     diagnostics.push(Diagnostic {
@@ -814,7 +649,8 @@ impl Application {
                 continue;
             }
             if derived.visible.len() + derived.hidden.len() > geometry::MAX_VIEW_ROWS {
-                return Err(geometry::row_budget_error(
+                return Err(geometry::row_budget_error_named(
+                    derived::view_kind_budget_code(record),
                     derived.visible.len(),
                     derived.hidden.len(),
                 ));
@@ -921,18 +757,4 @@ impl Application {
             point_report: None,
         })
     }
-}
-
-/// The arguments of one shared recorded-view creation.
-struct RecordedViewRequest<'a> {
-    command: &'a Command,
-    placement: layout::Placement,
-    command_name: &'a str,
-    code_prefix: &'a str,
-    direction: &'a str,
-    scale: f64,
-    hidden: bool,
-    sources: &'a [EntityId],
-    parent: Option<LayerId>,
-    label: &'a str,
 }

@@ -9,7 +9,8 @@
 //! minus `MATBROWSEROPEN`/`MATEDITOROPEN` (now the read-only material report
 //! commands), minus `GEOGRAPHICLOCATION` (now the bounded stored-record
 //! report/SET/RESET command) and VIEWBASE/VIEWPROJ/VIEWUPDATE (the bounded
-//! model-document source views) = 298.
+//! model-document source views) and VIEWDETAIL/VIEWSECTION (the recorded
+//! model-document detail/section views) = 296.
 //!
 //! Every selector in [`RefusalId::ALL`] must reach its stable
 //! `<selector>.unsupported: ...` reason, write nothing, bump no revision,
@@ -28,12 +29,12 @@ fn every_wave17_refusal_refuses_with_its_stable_reason() {
     let before = revision(&app);
     assert_eq!(
         RefusalId::ALL.len(),
-        298,
+        296,
         "197 existing + 91 Wave 27 + 39 Wave 28 - 4 in-place refedit - 3 Parameter Manager - \
          XCLIP - XEDGES - CAMERA - SECTIONPLANE - 7 action-recorder - MATERIALS - \
          POINTCLOUDATTACH - -POINTCLOUDATTACH - DATAEXTRACTION - MATBROWSEROPEN - \
          MATEDITOROPEN - INTERFERE - GEOGRAPHICLOCATION - VIEWBASE - VIEWPROJ - \
-         VIEWUPDATE = 298 named refusals"
+         VIEWUPDATE - VIEWDETAIL - VIEWSECTION = 296 named refusals"
     );
     for &name in RefusalId::ALL {
         let ext = ExtendedCommandId::Refusal(name);

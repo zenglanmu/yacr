@@ -20,7 +20,7 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-use super::hatch::{entity_count, hatch_app, run, undo_depth};
+use super::hatch::{entity_count, hatch_app, run, square, undo_depth};
 use super::hatch_stitch::{assert_point, line};
 use crate::grips::{GripId, GripKind};
 use crate::GripStretchCommand;

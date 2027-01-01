@@ -33,7 +33,7 @@ const DIRECTIONS = [
 ];
 
 test('the argument table has the two new source-view rows and no VIEWUPDATE row', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 439);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 441);
   assert.ok(ARGUMENT_COMMANDS.VIEWBASE, 'VIEWBASE grammar row');
   assert.ok(ARGUMENT_COMMANDS.VIEWPROJ, 'VIEWPROJ grammar row');
   assert.equal(ARGUMENT_COMMANDS.VIEWUPDATE, undefined, 'VIEWUPDATE is payload-free');
@@ -41,9 +41,11 @@ test('the argument table has the two new source-view rows and no VIEWUPDATE row'
   assert.equal(ARGUMENT_COMMANDS.VIEWPROJ.requiresArgument, undefined);
   const keys = Object.keys(ARGUMENT_COMMANDS);
   const detail = keys.indexOf('DETAILVIEW');
-  assert.equal(keys[detail + 1], 'VIEWBASE');
-  assert.equal(keys[detail + 2], 'VIEWPROJ');
-  assert.equal(keys[detail + 3], 'DRAWNOTE');
+  assert.equal(keys[detail + 1], 'VIEWDETAIL');
+  assert.equal(keys[detail + 2], 'VIEWSECTION');
+  assert.equal(keys[detail + 3], 'VIEWBASE');
+  assert.equal(keys[detail + 4], 'VIEWPROJ');
+  assert.equal(keys[detail + 5], 'DRAWNOTE');
 });
 
 test('VIEWBASE/VIEWPROJ accept the nine directions, SCALE and HIDDEN in any order', () => {

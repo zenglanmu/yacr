@@ -229,6 +229,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "DRAWVIEW",
             "SECTIONVIEW",
             "DETAILVIEW",
+            "VIEWDETAIL",
+            "VIEWSECTION",
             "FEATUREEDIT",
             "FEATURESUPPRESS",
             "FEATUREUNSUPPRESS",

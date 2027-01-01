@@ -263,6 +263,8 @@ impl Application {
             | CommandId::ViewUpdate
             | CommandId::SectionView
             | CommandId::DetailView
+            | CommandId::ViewDetail
+            | CommandId::ViewSection
             | CommandId::DrawNote
             | CommandId::Balloon
             | CommandId::BalloonStack

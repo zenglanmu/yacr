@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (298 rows:
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (296 rows:
 //! the numbered batches minus the names that graduated to real commands:
 //! the four in-place refedit names, the three Parameter Manager names, `XCLIP`,
 //! `XEDGES`, the seven ADR-0056 action-recorder names, `MATERIALS`,
@@ -6,7 +6,8 @@
 //! `MATBROWSEROPEN` and `MATEDITOROPEN` report commands, `INTERFERE` (now the
 //! real pairwise interference command), `GEOGRAPHICLOCATION` (now the bounded
 //! stored-record report/SET/RESET command), `VIEWBASE`/`VIEWPROJ`/`VIEWUPDATE`
-//! (now the bounded model-document source views) and the earlier wave
+//! (now the bounded model-document source views), `VIEWDETAIL`/`VIEWSECTION`
+//! (now the recorded model-document detail/section views) and the earlier wave
 //! graduations).
 //!
 //! Kept in a sibling table (not `COMMAND_TABLE`) so `commands.rs` stays inside
@@ -256,10 +257,8 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("-SHADEMODE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::DashShademode))),
     ("SHADEMODE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Shademode))),
     ("VIEWCOMPONENT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewcomponent))),
-    ("VIEWDETAIL", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewdetail))),
     ("VIEWDETAILSTYLE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewdetailstyle))),
     ("VIEWEDIT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewedit))),
-    ("VIEWSECTION", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsection))),
     ("VIEWSECTIONSTYLE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsectionstyle))),
     ("VIEWSETPROJ", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsetproj))),
     ("VIEWSKETCHCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsketchclose))),

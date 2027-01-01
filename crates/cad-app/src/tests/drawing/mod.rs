@@ -473,6 +473,10 @@ mod viewbase;
 mod viewbase_helpers;
 mod viewbase_proj;
 mod viewbase_update;
+mod viewdetail;
+mod viewdetail_viewsection;
+mod viewdetail_viewsection_helpers;
+mod viewsection;
 // DRAWVIEW exact ELLIPSE source projection (ellipses, circular images,
 // edge-on lines and partial elliptical arcs) plus mixed source order/keys.
 mod view_ellipse_source;

@@ -303,11 +303,11 @@ test('ordinary UI strings use existing bilingual dictionary keys', async () => {
 
 test('CAD rect reports ribbon offset, dynamic footer height and local pointer CSS coordinates', () => {
   const { env, element, frames, media } = mockEnvironment();
-  element.rect = { left: 8, top: 101, width: 784, height: 439 };
+  element.rect = { left: 8, top: 101, width: 784, height: 441 };
   const inputs = [];
   const binding = bindProbeInput(element, { canStart: () => true, push: input => { inputs.push(input); return true; } }, env);
   assert.equal(env.observedTarget, element);
-  assert.deepEqual(inputs[0], { kind: 'resize', x: 8, y: 101, width: 784, height: 439, dpr: 1 });
+  assert.deepEqual(inputs[0], { kind: 'resize', x: 8, y: 101, width: 784, height: 441, dpr: 1 });
   element.emit('pointerdown', { pointerId: 1, clientX: 28, clientY: 131, button: 0 });
   assert.deepEqual(inputs.at(-1), { kind: 'pointer_down', x: 20, y: 30, button: 0, shift: false, control: false });
   element.emit('pointermove', { pointerId: 1, clientX: 38, clientY: 141, button: 0 });

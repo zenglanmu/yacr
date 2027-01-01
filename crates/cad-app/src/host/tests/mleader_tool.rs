@@ -11,7 +11,11 @@
 use super::*;
 
 use crate::command_payload::{StyleTableCommand, StyleTableKind, StyleTableOp};
-use crate::{CommandId, CommandPayload, ExtendedCommandId, MLeaderEditAction, MLeaderEditCommand};
+use crate::{CommandId, CommandPayload, ExtendedCommandId, MLeaderEditAction, MLeaderEditCommand, SelectionSet};
+
+fn pz(x: f64, y: f64, z: f64) -> Point3 {
+    Point3 { x, y, z }
+}
 
 fn fixture() -> HostController {
     let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
@@ -163,14 +167,14 @@ fn a_two_point_interactive_capture_keeps_the_legacy_two_vertex_leader() {
     assert_eq!(line.points.len(), 2, "the legacy two-vertex path");
     assert!(close(line.points[0], p(0.0, 0.0)));
     assert!(
-        close(line.points[1], p(9.64, 2.0, 0.0)),
+        close(line.points[1], pz(9.64, 2.0, 0.0)),
         "{:?}",
         line.points
     );
     assert_eq!(line.path_type, MLeaderPathType::StraightLineSegments);
     assert_eq!(line.override_flags, 0, "style path, no per-line override");
-    assert!(close(leader.roots()[0].landing_point, p(10.0, 2.0, 0.0)));
-    assert!(close(leader.text().location, p(10.0, 2.0, 0.0)));
+    assert!(close(leader.roots()[0].landing_point, pz(10.0, 2.0, 0.0)));
+    assert!(close(leader.text().location, pz(10.0, 2.0, 0.0)));
     assert_eq!(leader.text().string, "Note");
     assert!(
         leader.display().iter().any(|child| matches!(
@@ -248,15 +252,15 @@ fn three_and_four_click_captures_store_bends_and_treat_the_last_point_as_the_lan
     for (got, want) in
         line.points
             .iter()
-            .zip([p(0.0, 0.0), p(3.0, 4.0), p(6.0, 4.0), p(9.64, 2.0, 0.0)])
+            .zip([p(0.0, 0.0), p(3.0, 4.0), p(6.0, 4.0), pz(9.64, 2.0, 0.0)])
     {
         assert!(close(*got, want), "{got:?} != {want:?}");
     }
     assert!(
-        close(leader.roots()[0].landing_point, p(10.0, 2.0, 0.0)),
+        close(leader.roots()[0].landing_point, pz(10.0, 2.0, 0.0)),
         "the last captured point is the landing point"
     );
-    assert!(close(leader.text().location, p(10.0, 2.0, 0.0)));
+    assert!(close(leader.text().location, pz(10.0, 2.0, 0.0)));
     assert_eq!(line.path_type, MLeaderPathType::StraightLineSegments);
     assert_eq!(line.override_flags, 0);
     assert!(
@@ -303,10 +307,10 @@ fn three_and_four_click_captures_store_bends_and_treat_the_last_point_as_the_lan
     let created = leaders(&controller);
     let line = &created[0].lines()[0];
     assert_eq!(line.points.len(), 3);
-    assert!(close(line.points[1], p(3.0, 4.0, 0.0)));
+    assert!(close(line.points[1], pz(3.0, 4.0, 0.0)));
     assert!(close(
         created[0].roots()[0].landing_point,
-        p(10.0, 2.0, 0.0)
+        pz(10.0, 2.0, 0.0)
     ));
 }
 
@@ -470,7 +474,7 @@ fn mleaderedit_addvertex_and_removevertex_edit_one_line_and_keep_the_dogleg_conn
     let entity = leader_entity(&controller);
     let source = leaders(&controller).remove(0);
     let dogleg_start = *source.lines()[0].points.last().unwrap();
-    assert!(close(dogleg_start, p(9.64, 2.0, 0.0)));
+    assert!(close(dogleg_start, pz(9.64, 2.0, 0.0)));
 
     // ADDVERTEX line 0 index 2 (before the dogleg start) at (7, 4): the old
     // bend stays, the new vertex is inserted before the derived dogleg start.
@@ -500,8 +504,8 @@ fn mleaderedit_addvertex_and_removevertex_edit_one_line_and_keep_the_dogleg_conn
     {
         assert!(close(*got, want), "{got:?} != {want:?}");
     }
-    assert!(close(leader.roots()[0].landing_point, p(10.0, 2.0, 0.0)));
-    assert!(close(leader.text().location, p(10.0, 2.0, 0.0)));
+    assert!(close(leader.roots()[0].landing_point, pz(10.0, 2.0, 0.0)));
+    assert!(close(leader.text().location, pz(10.0, 2.0, 0.0)));
     assert!(leader.display().iter().any(|child| matches!(
         child,
         SemanticGeometry::Polyline { points, .. } if points == &line.points
@@ -574,10 +578,10 @@ fn mleaderedit_addvertex_and_removevertex_edit_one_line_and_keep_the_dogleg_conn
         assert!(close(*got, want), "{got:?} != {want:?}");
     }
     assert!(
-        close(leader.roots()[0].landing_point, p(10.0, 2.0, 0.0)),
+        close(leader.roots()[0].landing_point, pz(10.0, 2.0, 0.0)),
         "the root landing point is not a path vertex and never moves"
     );
-    assert!(close(leader.text().location, p(10.0, 2.0, 0.0)));
+    assert!(close(leader.text().location, pz(10.0, 2.0, 0.0)));
     assert!(leader.display().iter().any(|child| matches!(
         child,
         SemanticGeometry::Spline {

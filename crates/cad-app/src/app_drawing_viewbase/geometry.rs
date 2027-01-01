@@ -176,11 +176,12 @@ pub(crate) fn derive_view_rows(
     })
 }
 
-/// The row budget refusal: returned before anything is written, never after a
-/// truncated subset.
-pub(crate) fn row_budget_error(visible: usize, hidden: usize) -> CadError {
+/// The row budget refusal under a caller-chosen code (`viewbase.budget`,
+/// `viewdetail.budget` or `viewsection.budget`), returned before anything is
+/// written, never after a truncated subset.
+pub(crate) fn row_budget_error_named(code: &str, visible: usize, hidden: usize) -> CadError {
     invalid(
-        "viewbase.budget",
+        code,
         format!(
             "the view produced {visible} visible + {hidden} hidden rows (limit: {MAX_VIEW_ROWS}); \
              nothing was written"

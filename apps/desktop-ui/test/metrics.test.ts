@@ -6,8 +6,8 @@ import { readAppSource, readCss, readModule } from './helpers.ts';
 const element = rect => ({ getBoundingClientRect: () => rect });
 
 test('rectFromElement reports the partition in CSS pixels with the DPR', () => {
-  const rect = rectFromElement(element({ left: 8, top: 101, width: 784, height: 439 }), 1.5);
-  assert.deepEqual(rect, { x: 8, y: 101, width: 784, height: 439, dpr: 1.5 });
+  const rect = rectFromElement(element({ left: 8, top: 101, width: 784, height: 441 }), 1.5);
+  assert.deepEqual(rect, { x: 8, y: 101, width: 784, height: 441, dpr: 1.5 });
 });
 
 test('metricsKey is stable for identical rects and differs when anything moves', () => {
@@ -27,16 +27,16 @@ test('isReportableRect rejects degenerate and non-finite partitions', () => {
 });
 
 test('pointerPosition is local to the partition, not the window', () => {
-  const target = element({ left: 8, top: 101, width: 784, height: 439 });
+  const target = element({ left: 8, top: 101, width: 784, height: 441 });
   assert.deepEqual(pointerPosition(target, { clientX: 28, clientY: 131 }), { x: 20, y: 30 });
 });
 
 test('canvasBackingSize converts the same rect to integer physical pixels', () => {
   // A DPR-1 partition is already physical: identity, no forced rounding.
-  assert.deepEqual(canvasBackingSize({ width: 784, height: 439, dpr: 1 }), { width: 784, height: 439 });
+  assert.deepEqual(canvasBackingSize({ width: 784, height: 441, dpr: 1 }), { width: 784, height: 441 });
   // DPR scales both axes; the CSS rect itself is never rounded.
   assert.deepEqual(canvasBackingSize({ width: 801.5, height: 300.5, dpr: 2 }), { width: 1603, height: 601 });
-  assert.deepEqual(canvasBackingSize({ width: 784, height: 439, dpr: 1.5 }), { width: 1176, height: 659 });
+  assert.deepEqual(canvasBackingSize({ width: 784, height: 441, dpr: 1.5 }), { width: 1176, height: 659 });
 });
 
 test('canvasBackingSize rounds to the nearest physical pixel', () => {

@@ -1,20 +1,29 @@
 //! Persistence codec for the model-document source-view records
-//! (`tables/drawing-view-records.json`, `.ymodel` minor 127).
+//! (`tables/drawing-view-records.json`, `.ymodel` minor 128; detail/section
+//! rows add the minor-129 keys).
 //!
-//! Each row is one recorded `VIEWBASE`/`VIEWPROJ` view:
+//! Each row is one recorded view. A `VIEWBASE`/`VIEWPROJ` row keeps the
+//! original eight keys:
 //! `{ layout, layer, hidden_layer, direction, scale, hidden, sources, parent }`.
+//! A `VIEWDETAIL` row adds `"kind": "detail"` and
+//! `"detail": { center: [x, y], radius, letter }`; a `VIEWSECTION` row adds
+//! `"kind": "section"` and
+//! `"section": { start: [x1, y1], end: [x2, y2], angle, letter }`. A legacy
+//! row without `kind` decodes as `Base` (no parent) or `Projected` (with a
+//! parent), so minor-128 archives stay readable.
+//!
 //! The live `Application::drawing_view_records` map is the runtime authority; a
 //! save writes only the active records of the document being saved (a record
 //! whose view layer no longer exists is stale session state and is never
 //! written), sorted by `(layout, layer)`. Install decodes the rows back into
 //! that map. Missing or unknown fields, non-finite numbers, an invalid
-//! direction/scale, duplicate source ids, duplicate `(layout, layer)` keys and
-//! duplicate layer ids between records are refused instead of silently
-//! dropping a record.
+//! direction/scale/radius/letter, duplicate source ids, duplicate
+//! `(layout, layer)` keys and duplicate layer ids between records are refused
+//! instead of silently dropping a record.
 
 use std::collections::BTreeSet;
 
-use super::{geometry, layout, SourceViewRecord};
+use super::{geometry, layout, SourceViewKind, SourceViewRecord};
 use crate::*;
 
 fn u64_field(
@@ -25,6 +34,53 @@ fn u64_field(
         .get(name)
         .and_then(serde_json::Value::as_u64)
         .ok_or_else(|| format!("the row has no unsigned {name}"))
+}
+
+/// One finite two-number point field (`center`, `start`, `end`).
+fn point_field(value: &serde_json::Value, what: &str) -> Result<[f64; 2], String> {
+    let array = value
+        .as_array()
+        .ok_or_else(|| format!("{what} is not an array"))?;
+    if array.len() != 2 {
+        return Err(format!("{what} must hold exactly two numbers"));
+    }
+    let mut point = [0.0; 2];
+    for (slot, item) in point.iter_mut().zip(array) {
+        let number = item
+            .as_f64()
+            .ok_or_else(|| format!("{what} has a non-numeric value"))?;
+        if !number.is_finite() {
+            return Err(format!("{what} must be finite"));
+        }
+        *slot = number;
+    }
+    Ok(point)
+}
+
+/// One `letter` field: exactly one uppercase ASCII letter `A`-`Z`.
+fn letter_field(object: &serde_json::Map<String, serde_json::Value>) -> Result<char, String> {
+    let text = object
+        .get("letter")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "the row has no letter".to_string())?;
+    let mut chars = text.chars();
+    match (chars.next(), chars.next()) {
+        (Some(letter), None) if letter.is_ascii_uppercase() => Ok(letter),
+        _ => Err(format!(
+            "letter must be one uppercase ASCII letter A-Z; got {text:?}"
+        )),
+    }
+}
+
+fn validate_letter(letter: char, layer: LayerId) -> Result<(), String> {
+    if letter.is_ascii_uppercase() {
+        Ok(())
+    } else {
+        Err(format!(
+            "view layer {} has an invalid letter {letter:?} (expected A-Z)",
+            layer.0
+        ))
+    }
 }
 
 fn record_to_json(
@@ -69,7 +125,80 @@ fn record_to_json(
         Some(id) => Some(to_u64(id.0, "parent layer")?),
         None => None,
     };
-    Ok(serde_json::json!({
+    match &record.kind {
+        SourceViewKind::Base => {
+            if parent.is_some() {
+                return Err(format!(
+                    "view layer {} is a base view with a parent layer",
+                    layer.0
+                ));
+            }
+        }
+        SourceViewKind::Projected => {
+            if parent.is_none() {
+                return Err(format!(
+                    "view layer {} is a projected view without a parent layer",
+                    layer.0
+                ));
+            }
+        }
+        SourceViewKind::Detail {
+            center,
+            radius,
+            letter,
+        } => {
+            if parent.is_none() {
+                return Err(format!(
+                    "view layer {} is a detail view without a parent layer",
+                    layer.0
+                ));
+            }
+            if !(center[0].is_finite() && center[1].is_finite()) {
+                return Err(format!(
+                    "view layer {} has a non-finite detail centre",
+                    layer.0
+                ));
+            }
+            if !(radius.is_finite() && *radius > 0.0 && *radius <= 10_000.0) {
+                return Err(format!(
+                    "view layer {} has an invalid detail radius",
+                    layer.0
+                ));
+            }
+            validate_letter(*letter, layer)?;
+        }
+        SourceViewKind::Section {
+            start,
+            end,
+            angle,
+            letter,
+        } => {
+            if parent.is_none() {
+                return Err(format!(
+                    "view layer {} is a section view without a parent layer",
+                    layer.0
+                ));
+            }
+            let finite = start[0].is_finite()
+                && start[1].is_finite()
+                && end[0].is_finite()
+                && end[1].is_finite();
+            if !finite || !((end[0] - start[0]).hypot(end[1] - start[1]) > 1e-9) {
+                return Err(format!(
+                    "view layer {} has an invalid section cut line",
+                    layer.0
+                ));
+            }
+            if !angle.is_finite() {
+                return Err(format!(
+                    "view layer {} has a non-finite section angle",
+                    layer.0
+                ));
+            }
+            validate_letter(*letter, layer)?;
+        }
+    }
+    let mut row = serde_json::json!({
         "layout": to_u64(layout.0, "layout")?,
         "layer": to_u64(layer.0, "layer")?,
         "hidden_layer": hidden_layer,
@@ -78,7 +207,37 @@ fn record_to_json(
         "hidden": record.hidden,
         "sources": sources,
         "parent": parent,
-    }))
+    });
+    match &record.kind {
+        SourceViewKind::Detail {
+            center,
+            radius,
+            letter,
+        } => {
+            row["kind"] = serde_json::Value::String("detail".into());
+            row["detail"] = serde_json::json!({
+                "center": [center[0], center[1]],
+                "radius": *radius,
+                "letter": letter.to_string(),
+            });
+        }
+        SourceViewKind::Section {
+            start,
+            end,
+            angle,
+            letter,
+        } => {
+            row["kind"] = serde_json::Value::String("section".into());
+            row["section"] = serde_json::json!({
+                "start": [start[0], start[1]],
+                "end": [end[0], end[1]],
+                "angle": *angle,
+                "letter": letter.to_string(),
+            });
+        }
+        SourceViewKind::Base | SourceViewKind::Projected => {}
+    }
+    Ok(row)
 }
 
 /// Encode the active view records of `document`, sorted by `(layout, layer)`.
@@ -108,6 +267,112 @@ pub(crate) fn rows_to_json(
     Ok(rows)
 }
 
+/// The parsed `kind`/`detail`/`section` part of one row.
+fn row_kind(
+    object: &serde_json::Map<String, serde_json::Value>,
+    parent: Option<LayerId>,
+) -> Result<SourceViewKind, String> {
+    let Some(value) = object.get("kind") else {
+        if object.contains_key("detail") || object.contains_key("section") {
+            return Err("a detail/section object needs a kind".to_string());
+        }
+        return Ok(match parent {
+            Some(_) => SourceViewKind::Projected,
+            None => SourceViewKind::Base,
+        });
+    };
+    let kind = value
+        .as_str()
+        .ok_or_else(|| "kind is not a string".to_string())?;
+    match kind {
+        "detail" => {
+            if object.contains_key("section") {
+                return Err("a detail row also carries a section object".to_string());
+            }
+            let detail = object
+                .get("detail")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| "a detail row has no detail object".to_string())?;
+            for key in detail.keys() {
+                if !matches!(key.as_str(), "center" | "radius" | "letter") {
+                    return Err(format!("unknown detail key {key:?}"));
+                }
+            }
+            let center = point_field(
+                detail
+                    .get("center")
+                    .ok_or_else(|| "detail has no center".to_string())?,
+                "detail center",
+            )?;
+            let radius = detail
+                .get("radius")
+                .and_then(serde_json::Value::as_f64)
+                .ok_or_else(|| "detail has no numeric radius".to_string())?;
+            if !(radius.is_finite() && radius > 0.0 && radius <= 10_000.0) {
+                return Err(
+                    "detail radius must be finite, greater than 0 and at most 10000".to_string(),
+                );
+            }
+            let letter = letter_field(detail)?;
+            if parent.is_none() {
+                return Err("a detail view needs a parent layer".to_string());
+            }
+            Ok(SourceViewKind::Detail {
+                center,
+                radius,
+                letter,
+            })
+        }
+        "section" => {
+            if object.contains_key("detail") {
+                return Err("a section row also carries a detail object".to_string());
+            }
+            let section = object
+                .get("section")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| "a section row has no section object".to_string())?;
+            for key in section.keys() {
+                if !matches!(key.as_str(), "start" | "end" | "angle" | "letter") {
+                    return Err(format!("unknown section key {key:?}"));
+                }
+            }
+            let start = point_field(
+                section
+                    .get("start")
+                    .ok_or_else(|| "section has no start".to_string())?,
+                "section start",
+            )?;
+            let end = point_field(
+                section
+                    .get("end")
+                    .ok_or_else(|| "section has no end".to_string())?,
+                "section end",
+            )?;
+            if !((end[0] - start[0]).hypot(end[1] - start[1]) > 1e-9) {
+                return Err("section cut line must have distinct endpoints".to_string());
+            }
+            let angle = section
+                .get("angle")
+                .and_then(serde_json::Value::as_f64)
+                .ok_or_else(|| "section has no numeric angle".to_string())?;
+            if !angle.is_finite() {
+                return Err("section angle must be finite".to_string());
+            }
+            let letter = letter_field(section)?;
+            if parent.is_none() {
+                return Err("a section view needs a parent layer".to_string());
+            }
+            Ok(SourceViewKind::Section {
+                start,
+                end,
+                angle,
+                letter,
+            })
+        }
+        other => Err(format!("unknown view kind {other:?}")),
+    }
+}
+
 /// Decode the table rows into `(layout, layer, record)` triples. Duplicate
 /// `(layout, layer)` keys and duplicate layer ids across records are refused.
 pub(crate) fn rows_from_json(
@@ -131,6 +396,9 @@ pub(crate) fn rows_from_json(
                     | "hidden"
                     | "sources"
                     | "parent"
+                    | "kind"
+                    | "detail"
+                    | "section"
             ) {
                 return Err(format!("unknown key {key:?}"));
             }
@@ -209,6 +477,7 @@ pub(crate) fn rows_from_json(
         if parent == Some(layer) {
             return Err("a view cannot be its own parent".to_string());
         }
+        let kind = row_kind(object, parent)?;
         for id in std::iter::once(layer).chain(hidden_layer) {
             if !seen_layers.insert(id) {
                 return Err(format!("layer {} is used by two view records", id.0));
@@ -225,6 +494,7 @@ pub(crate) fn rows_from_json(
                 hidden,
                 sources,
                 parent,
+                kind,
             },
         ));
     }

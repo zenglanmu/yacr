@@ -193,6 +193,8 @@ impl Application {
             CommandId::ViewUpdate => self.view_update(session, command),
             CommandId::SectionView => self.section_view(session, command),
             CommandId::DetailView => self.detail_view(session, command),
+            CommandId::ViewDetail => self.view_detail(session, command),
+            CommandId::ViewSection => self.view_section(session, command),
             CommandId::DrawNote => self.draw_note(session, command),
             CommandId::Balloon => self.draw_balloon(session, command),
             CommandId::BalloonStack => self.draw_balloon_stack(session, command),

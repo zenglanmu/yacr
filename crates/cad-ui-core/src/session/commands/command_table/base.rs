@@ -205,6 +205,8 @@ pub(super) const ROWS: &[Row] = &[
     ("DRAWVIEW", CommandId::DrawView),
     ("SECTIONVIEW", CommandId::SectionView),
     ("DETAILVIEW", CommandId::DetailView),
+    ("VIEWDETAIL", CommandId::ViewDetail),
+    ("VIEWSECTION", CommandId::ViewSection),
     ("VIEWBASE", CommandId::ViewBase),
     ("VIEWPROJ", CommandId::ViewProjection),
     ("VIEWUPDATE", CommandId::ViewUpdate),

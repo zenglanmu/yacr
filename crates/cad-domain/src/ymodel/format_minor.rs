@@ -714,4 +714,13 @@
 /// pre-127 reader does not model the table and would silently drop the records
 /// (leaving `VIEWUPDATE`/`VIEWPROJ` unable to find the views), so the read gate
 /// refuses a lower-minor archive carrying it as `unsupported_minor`.
-pub const FORMAT_MINOR: u32 = 128;
+/// `129` adds the model-document detail/section view record keys on
+/// `tables/drawing-view-records.json`: a `VIEWDETAIL` row carries
+/// `"kind": "detail"` and `"detail": { center, radius, letter }`, a
+/// `VIEWSECTION` row carries `"kind": "section"` and
+/// `"section": { start, end, angle, letter }`. Base/projected rows keep the
+/// exact pre-129 keys, so a document whose records table holds only
+/// `VIEWBASE`/`VIEWPROJ` rows keeps the minor-128 tier; a pre-129 reader
+/// refuses the unknown keys, so the read gate refuses a lower-minor archive
+/// carrying a `kind`/`detail`/`section` row as `unsupported_minor`.
+pub const FORMAT_MINOR: u32 = 129;

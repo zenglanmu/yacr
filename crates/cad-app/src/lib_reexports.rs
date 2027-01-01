@@ -17,7 +17,7 @@ pub use app_drawing_revisions::{
 };
 pub use app_drawing_section::{SectionPattern, SectionViewInput, SECTION_HATCH_SCALE_MAX};
 pub use app_drawing_view::DrawingViewInput;
-pub use app_drawing_viewbase::{ViewBaseInput, ViewProjInput};
+pub use app_drawing_viewbase::{ViewBaseInput, ViewDetailInput, ViewProjInput, ViewSectionInput};
 pub use app_extended_scale_list::ScaleListCommand;
 pub use app_make2d::Make2DInput;
 pub use app_make2d::{Make2DPhase, Make2DProgressSnapshot};
