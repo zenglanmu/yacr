@@ -16,7 +16,12 @@ impl DrawTool {
                 self.kind.key()
             )));
         }
-        if self.points.len() < plan.points {
+        // A SLICE `Object`/`Surface` option captures one entity pick: before
+        // that pick both the point count and the pick count are zero, and the
+        // pick requirement is the meaningful refusal (the pick supplies the
+        // point when it lands).
+        let slice_pick = self.kind == DrawToolKind::Slice && self.slice_plane.takes_pick();
+        if !slice_pick && self.points.len() < plan.points {
             return Err(CadError::InvalidInput(format!(
                 "draw kind '{}' needs at least {} point(s), has {}",
                 self.kind.key(),
@@ -40,6 +45,14 @@ impl DrawTool {
                 self.kind.key(),
                 plan.picks,
                 self.picks.len()
+            )));
+        }
+        if slice_pick && self.points.len() < plan.points {
+            return Err(CadError::InvalidInput(format!(
+                "draw kind '{}' needs at least {} point(s), has {}",
+                self.kind.key(),
+                plan.points,
+                self.points.len()
             )));
         }
         // A text tool cannot produce an intent without its typed text: `Confirm`

@@ -36,7 +36,7 @@ test('canvasBackingSize converts the same rect to integer physical pixels', () =
   assert.deepEqual(canvasBackingSize({ width: 784, height: 441, dpr: 1 }), { width: 784, height: 441 });
   // DPR scales both axes; the CSS rect itself is never rounded.
   assert.deepEqual(canvasBackingSize({ width: 801.5, height: 300.5, dpr: 2 }), { width: 1603, height: 601 });
-  assert.deepEqual(canvasBackingSize({ width: 784, height: 441, dpr: 1.5 }), { width: 1176, height: 659 });
+  assert.deepEqual(canvasBackingSize({ width: 784, height: 441, dpr: 1.5 }), { width: 1176, height: 662 });
 });
 
 test('canvasBackingSize rounds to the nearest physical pixel', () => {

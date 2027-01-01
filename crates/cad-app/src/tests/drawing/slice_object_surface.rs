@@ -233,7 +233,11 @@ fn slice_surface_rejects_non_planar_missing_and_non_face_picks_without_writing()
     }
     assert_eq!(revision(&app), before, "a refusal bumps no revision");
     assert!(!app.can_undo(&DocumentId(1)), "no undo entry");
-    assert_eq!(solid_count(&app), 1, "no solid is created");
+    assert_eq!(
+        solid_count(&app),
+        3,
+        "no solid is created (the fixture has three solid bodies)"
+    );
     assert!(stored_entity(&app, ObjectId(10)).is_some());
 }
 

@@ -325,7 +325,7 @@ fn num_str(x: f64) -> String {
 // ── AcExpr parser (acadrust 0.7.0 `fields.rs` grammar) ──────────────────────
 
 #[derive(Debug, Clone, Copy)]
-enum Num {
+pub(crate) enum Num {
     Int(i64),
     Real(f64),
 }

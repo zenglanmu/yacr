@@ -684,7 +684,7 @@ impl Application {
         let [x1, y1] = input.start;
         let [x2, y2] = input.end;
         if !(x1.is_finite() && y1.is_finite() && x2.is_finite() && y2.is_finite())
-            || !((x2 - x1).hypot(y2 - y1) > 1e-9)
+            || (x2 - x1).hypot(y2 - y1) <= 1e-9
         {
             return Err(invalid(
                 "viewsection.cut",

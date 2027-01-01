@@ -183,7 +183,7 @@ fn record_to_json(
                 && start[1].is_finite()
                 && end[0].is_finite()
                 && end[1].is_finite();
-            if !finite || !((end[0] - start[0]).hypot(end[1] - start[1]) > 1e-9) {
+            if !finite || (end[0] - start[0]).hypot(end[1] - start[1]) <= 1e-9 {
                 return Err(format!(
                     "view layer {} has an invalid section cut line",
                     layer.0
@@ -348,7 +348,7 @@ fn row_kind(
                     .ok_or_else(|| "section has no end".to_string())?,
                 "section end",
             )?;
-            if !((end[0] - start[0]).hypot(end[1] - start[1]) > 1e-9) {
+            if (end[0] - start[0]).hypot(end[1] - start[1]) <= 1e-9 {
                 return Err("section cut line must have distinct endpoints".to_string());
             }
             let angle = section

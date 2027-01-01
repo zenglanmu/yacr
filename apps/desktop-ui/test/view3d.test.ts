@@ -201,7 +201,7 @@ test('standard views and the 3D toggles need an open drawing, with a real reason
     // selector (`ATTOUT`/`ATTIN`): its bare form is not a command, so admission
     // answers the shared `command.unsupported` even with a drawing open.
     const requirement = SELECTION_REQUIREMENTS[id];
-    const typedOnly = id === 'ATTOUT' || id === 'ATTIN';
+    const typedOnly = ['ATTOUT', 'ATTIN', 'ATTEXT', '-EATTEXT', 'EATTEXT'].includes(id);
     const expected = typedOnly
       ? 'unsupported'
       : requirement && requirement.count > 0 ? 'unavailable' : 'admitted';

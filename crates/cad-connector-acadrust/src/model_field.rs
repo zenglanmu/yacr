@@ -298,8 +298,8 @@ impl<'a> ImporterBuilder<'a> {
                 kind == "MTEXT",
                 cached_text,
             ) {
-                Ok(modeled) => {
-                    let ModeledFieldRow { row, pending } = modeled;
+                Ok(modeled_row) => {
+                    let ModeledFieldRow { row, pending } = modeled_row;
                     let row = if kind == "ATTDEF" {
                         row.with_host(cad_domain::FieldHostKind::AttributeDefinition)
                     } else {

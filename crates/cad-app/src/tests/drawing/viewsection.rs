@@ -8,9 +8,9 @@ use super::view_curves_helpers::{
     close, drawing, entity, line_geometry, make_sheet, run, sheet_app,
 };
 use super::viewbase_helpers::*;
-use crate::app_drawing_viewbase::SourceViewKind;
 use super::viewdetail_viewsection_helpers::*;
 use super::*;
+use crate::app_drawing_viewbase::SourceViewKind;
 
 #[test]
 fn viewsection_cuts_the_parent_projection_and_draws_the_cut_marker() {

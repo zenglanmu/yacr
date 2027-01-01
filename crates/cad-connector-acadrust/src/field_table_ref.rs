@@ -172,7 +172,7 @@ pub fn apply_object_refs(row: &mut FieldRow, resolved: &[(Vec<usize>, usize, Ent
 }
 
 fn apply_at_children(
-    children: &mut Vec<cad_domain::FieldChild>,
+    children: &mut [cad_domain::FieldChild],
     path: &[usize],
     index: usize,
     entity: EntityId,

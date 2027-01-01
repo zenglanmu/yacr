@@ -562,4 +562,4 @@ export function isDetailViewArgument(argument: string): boolean {
   if (boundary === null || boundary.length !== 3) return false;
   return boundary.every(isFiniteDecimal);
 }
-export { CONTROL, SWEEP_TWIST_MAX_DEGREES, U32_MAX, U64_MAX, byteLength, detailBoundaryWithScale, isBomKey, isFiniteDecimal, isPositiveFiniteDecimal, isPositiveItem, isViewDetailArgument, isViewSectionArgument, parseUnsigned, splitWhitespaceLimit };
+export { CONTROL, SWEEP_TWIST_MAX_DEGREES, U32_MAX, U64_MAX, byteLength, detailBoundaryWithScale, isBomKey, isFiniteDecimal, isPositiveFiniteDecimal, isPositiveItem, parseUnsigned, splitWhitespaceLimit };

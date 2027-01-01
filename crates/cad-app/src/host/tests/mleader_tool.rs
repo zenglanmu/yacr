@@ -11,7 +11,10 @@
 use super::*;
 
 use crate::command_payload::{StyleTableCommand, StyleTableKind, StyleTableOp};
-use crate::{CommandId, CommandPayload, ExtendedCommandId, MLeaderEditAction, MLeaderEditCommand, SelectionSet};
+use crate::{
+    CommandId, CommandPayload, ExtendedCommandId, MLeaderEditAction, MLeaderEditCommand,
+    SelectionSet,
+};
 
 fn pz(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -398,8 +401,11 @@ fn over_budget_and_degenerate_captures_are_refused_without_writing_and_cancel_cl
     }
     assert_eq!(controller.session.draw_preview().unwrap().points.len(), 65);
     controller.session.set_tool_text("Too many").unwrap();
-    let error = controller
+    let traced = controller
         .confirm_draw_traced()
+        .expect("the trace records the refused create");
+    let error = traced
+        .result
         .expect_err("65 leader points are over the creation budget");
     let message = error.to_string();
     assert!(message.contains("mleader.point_budget"), "{message}");
@@ -427,8 +433,11 @@ fn over_budget_and_degenerate_captures_are_refused_without_writing_and_cancel_cl
         controller.capture_tool_point(point).unwrap();
     }
     controller.session.set_tool_text("Coincident").unwrap();
-    let error = controller
+    let traced = controller
         .confirm_draw_traced()
+        .expect("the trace records the refused create");
+    let error = traced
+        .result
         .expect_err("consecutive coincident vertices are refused");
     let message = error.to_string();
     assert!(message.contains("mleader.leader_degenerate"), "{message}");

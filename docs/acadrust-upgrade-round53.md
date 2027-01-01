@@ -288,3 +288,8 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 
 - VIEWBASE/VIEWPROJ/VIEWUPDATE 有界模型文档视图（minor 128，视图记录表）；HPGAPTOL 间隙容差 + HATCH 边界桥接；DIMOVERRIDE 消费变量全集；MLEADER 多顶点创建（SPLINE 真 B-spline）；SLICE 平面选项（XY/YZ/ZX/Zaxis/View）；DIMJOGLINE/DIMBREAK 真实记录（minor 127）；AcDiesel 字段求值（对齐上游 0.7.0）；cad_status toolParameters 投影。
 - 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；VIEWDETAIL/VIEWSECTION 模型文档细节/剖视；跨表 field 引用；`-WBLOCK`/`IMPORT` 交互；`DIMASSOC` 对象图（DXF/DWG `ACAD_DIMASSOC`）；SLICE Object/Surface 平面；HPGAPTOL 头/DXF 往返与 HATCHEDIT 桥接；MLEADER 交互多顶点/逐点编辑。
+
+## 12. Round 61 进展（2027-01-01，8 条并行 lane）
+
+- VIEWDETAIL/VIEWSECTION 模型文档详图/剖视（minor 129）；SLICE Object/Surface 平面；F2 命令历史文本窗口；跨表 AcExpr `table(%<\_ObjIdx n>%)` 引用（minor 130）；ATTEXT/-EATTEXT/EATTEXT 属性提取（CDF/SDF 模板）；MLEADER 交互多顶点捕获 + ADDVERTEX/REMOVEVERTEX；HPGAPTOL 扩展到 HATCHEDIT 与关联重建；FILLETEDGE/CHAMFEREDGE 多边一次事务。
+- 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；`BEDIT`/`BCLOSE` 块编辑器；`PUBLISH` 批量发布；`IMPORT`/`-WBLOCK` 交互；`DIMASSOC` 对象图（DXF/DWG `ACAD_DIMASSOC`）；ATTEXT DXF 格式与 `-ATTEXT`；VIEWSECTION 3D 深度/剖面线；SLICE 其它平面类型；F2 与宿主 TEXTSCR 统一。
