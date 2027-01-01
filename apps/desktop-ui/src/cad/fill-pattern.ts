@@ -157,7 +157,6 @@ const PENDING_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({
   gradientAngle: 'hatch_edit.gradient.angle',
   drawOrderBoundary: 'hatch_edit.draw_order.boundary',
   boundaryRetention: 'ribbon.hatch.create.retain_boundaries',
-  gapTolerance: 'ribbon.hatch.create.gap_tolerance',
   boundarySet: 'hatch_edit.boundary_set',
 });
 
@@ -195,7 +194,6 @@ export const HATCH_EDIT_PENDING: readonly HatchEditPendingRow[] = Object.freeze(
   'gradientAngle',
   'drawOrderBoundary',
   'boundaryRetention',
-  'gapTolerance',
   'boundarySet',
 ].map(id => Object.freeze({
   id,

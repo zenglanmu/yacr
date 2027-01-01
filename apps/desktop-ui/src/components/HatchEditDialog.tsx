@@ -12,6 +12,10 @@
 //     failure;
 //   * the result actions (`RECREATEBOUNDARY`, `SEPARATE`, `DISASSOCIATE`) run as
 //     immediate commands on the same funnel and report success in place;
+//   * the More Options gap tolerance row is the shared `HPGAPTOL` field: it
+//     reads the modelled `cad_status.systemVariables[]` row and sends
+//     `SETVAR HPGAPTOL <value>` on the same funnel, independent of OK (HPGAPTOL
+//     is session state; HATCHEDIT's own boundary rebuild reads it afterwards);
 //   * `Cancel` closes, `Help` is the shared pending sentence.
 //
 // The layout follows the Hatch and Gradient dialog reference: Hatch / Gradient
@@ -65,6 +69,7 @@ import {
   Row,
   pendingLabel,
 } from './HatchEditTabPages.tsx';
+import { HatchGapToleranceField } from './HatchGapToleranceField.tsx';
 import './hatch-edit-dialog.css';
 
 export interface HatchEditDialogProps {
@@ -198,6 +203,10 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
         return;
       }
       if (event.key !== 'Escape') return;
+      // A typed gap-tolerance draft belongs to the field: its own key handler
+      // cancels the draft instead of closing the dialog.
+      if (event.target instanceof HTMLElement
+        && event.target.closest('[data-hatch-gap-input]') !== null) return;
       event.preventDefault();
       event.stopPropagation();
       requestClose();
@@ -652,17 +661,8 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
                         label={t(pendingLabel('boundaryRetention'))}
                         title={unavailable}
                       />
-                      <Row label={t(pendingLabel('gapTolerance'))}>
-                        <input
-                          className="hatch-edit__input hatch-edit__number"
-                          type="text"
-                          value=""
-                          disabled
-                          title={unavailable}
-                          aria-label={t(pendingLabel('gapTolerance'))}
-                          data-pending="true"
-                          readOnly
-                        />
+                      <Row label={t('ribbon.hatch.create.gap_tolerance')}>
+                        <HatchGapToleranceField disabled={busy || !hasDocument} />
                       </Row>
                       <Row label={t(pendingLabel('boundarySet'))}>
                         <select

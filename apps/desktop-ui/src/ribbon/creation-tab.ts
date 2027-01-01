@@ -138,6 +138,16 @@ function panel(
  */
 export const HATCH_PATTERN_PALETTE_ACTION = 'hatchPatternPalette';
 
+/**
+ * The chrome-local action token the Gap Tolerance rows carry.
+ *
+ * Like the palette row it is a shell action, not a router command: opening the
+ * dialog has no document payload and no Rust command. The dialog writes
+ * `SETVAR HPGAPTOL <value>` through the one command funnel on the field itself;
+ * this module only names the token.
+ */
+export const HATCH_GAP_TOLERANCE_ACTION = 'hatchGapTolerance';
+
 /** The four reference tabs of the pattern library, in reference order. */
 export type HatchPaletteTabId = 'ansi' | 'iso' | 'other_predefined' | 'custom';
 

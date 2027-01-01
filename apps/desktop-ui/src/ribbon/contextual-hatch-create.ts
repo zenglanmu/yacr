@@ -31,7 +31,7 @@ import type {
 } from './ribbon-model.ts';
 import { TOOL_PARAMETER_SPECS } from '../tools/tool-parameter-specs.ts';
 import { hatchPickOptionCommand } from '../tools/hatch-pick-options.ts';
-import { HATCH_CREATION_TAB_ID, HATCH_CREATION_TOOL_KEYS, HATCH_PALETTE_PATTERNS, HATCH_PALETTE_TABS, HATCH_PALETTE_TAB_BY_CODE, HATCH_PATTERN_PALETTE_ACTION, UNAVAILABLE, control, panel, patternTypeCodes, pendingItem, projectedCode, subgroup } from "./creation-tab.ts";
+import { HATCH_CREATION_TAB_ID, HATCH_CREATION_TOOL_KEYS, HATCH_GAP_TOLERANCE_ACTION, HATCH_PALETTE_PATTERNS, HATCH_PALETTE_TABS, HATCH_PALETTE_TAB_BY_CODE, HATCH_PATTERN_PALETTE_ACTION, UNAVAILABLE, control, panel, patternTypeCodes, pendingItem, projectedCode, subgroup } from "./creation-tab.ts";
 import type { HatchControlWrite, HatchCreationControl, HatchCreationPanel, HatchPalettePattern, HatchPaletteTab, HatchPaletteTabId, HatchPaletteTabState, HatchPatternPaletteState } from "./creation-tab.ts";
 
 /**
@@ -328,8 +328,13 @@ const OPTIONS_PANEL = panel(
       UNAVAILABLE),
     pendingItem('HATCHCREATIONMATCHPROP', 'ribbon.hatch.create.match_properties', 'matchprop',
       UNAVAILABLE),
-    pendingItem('HATCHCREATIONGAP', 'ribbon.hatch.create.gap_tolerance', 'offset',
-      UNAVAILABLE),
+    Object.freeze({
+      id: 'HATCHCREATIONGAP',
+      labelKey: 'ribbon.hatch.create.gap_tolerance',
+      icon: 'offset',
+      action: HATCH_GAP_TOLERANCE_ACTION,
+      hintKey: 'hatch_gap.hint',
+    }),
     pendingItem('HATCHCREATIONSEPARATE', 'ribbon.hatch.create.separate_hatches', 'copy',
       UNAVAILABLE),
     Object.freeze({
@@ -410,5 +415,5 @@ export function hatchCreationActive(tool: CadTool | null | undefined): boolean {
 export function contextualHatchCreationTab(tool: CadTool | null | undefined): RibbonTab | null {
   return hatchCreationActive(tool) ? HATCH_CREATION_TAB : null;
 }
-export { HATCH_CREATION_TAB_ID, HATCH_CREATION_TOOL_KEYS, HATCH_PALETTE_PATTERNS, HATCH_PALETTE_TABS, HATCH_PATTERN_PALETTE_ACTION } from "./creation-tab.ts";
+export { HATCH_CREATION_TAB_ID, HATCH_CREATION_TOOL_KEYS, HATCH_GAP_TOLERANCE_ACTION, HATCH_PALETTE_PATTERNS, HATCH_PALETTE_TABS, HATCH_PATTERN_PALETTE_ACTION } from "./creation-tab.ts";
 export type { HatchControlWrite, HatchCreationControl, HatchCreationPanel, HatchPalettePattern, HatchPaletteTab, HatchPaletteTabId, HatchPaletteTabState, HatchPatternPaletteState } from "./creation-tab.ts";

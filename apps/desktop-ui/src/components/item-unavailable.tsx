@@ -18,6 +18,7 @@ import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitl
 import { contextualTextTab } from '../ribbon/contextual-text.ts';
 import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
 import {
+  HATCH_GAP_TOLERANCE_ACTION,
   HATCH_PATTERN_PALETTE_ACTION,
   contextualHatchCreationTab,
 } from '../ribbon/contextual-hatch-create.ts';
@@ -25,6 +26,7 @@ import {
   HatchPatternPaletteHost,
   openHatchPatternPalette,
 } from './HatchPatternPaletteDialog.tsx';
+import { openHatchGapTolerance } from './HatchGapToleranceDialog.tsx';
 import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
 import { contextualTableTab } from '../ribbon/contextual-table.ts';
@@ -78,6 +80,10 @@ export function runItem(shell: ShellValue, item: RibbonItem) {
   // the same `CANCEL` Escape sends; with no tool the pointer is already Select.
   if (item.action === HATCH_PATTERN_PALETTE_ACTION) {
     openHatchPatternPalette();
+    return;
+  }
+  if (item.action === HATCH_GAP_TOLERANCE_ACTION) {
+    openHatchGapTolerance();
     return;
   }
   if (item.action === 'select') {

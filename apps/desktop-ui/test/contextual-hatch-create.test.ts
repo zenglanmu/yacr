@@ -15,6 +15,7 @@ import {
   HATCH_CREATION_TAB,
   HATCH_CREATION_TAB_ID,
   HATCH_CREATION_TOOL_KEYS,
+  HATCH_GAP_TOLERANCE_ACTION,
   HATCH_PATTERN_PALETTE_ACTION,
   contextualHatchCreationTab,
   hatchCreationActive,
@@ -153,7 +154,7 @@ test('every creation row is either live with one token or a labelled pending row
     'HATCHCREATIONORIGINTOPLEFT', 'HATCHCREATIONORIGINTOPRIGHT', 'HATCHCREATIONORIGINCENTER',
     'HATCHCREATIONUSECURRENTORIGIN',
     'HATCHCREATIONSTOREORIGIN', 'HATCHCREATIONASSOCIATIVE', 'HATCHCREATIONANNOTATIVE',
-    'HATCHCREATIONSEPARATE', 'HATCHCREATIONGAP', 'HATCHCREATIONMATCHPROP',
+    'HATCHCREATIONSEPARATE', 'HATCHCREATIONMATCHPROP',
   ]) {
     assert.ok(pending.has(id), `missing pending creation row ${id}`);
   }
@@ -169,6 +170,17 @@ test('every creation row is either live with one token or a labelled pending row
   assert.equal(palette.action, HATCH_PATTERN_PALETTE_ACTION);
   assert.equal(palette.pendingKey, undefined, 'a live row states no refusal');
   assert.equal(palette.command, undefined, 'the palette has no router command');
+  // The Options panel's Gap Tolerance row is live too: it opens the
+  // chrome-local HPGAPTOL dialog (the field writes SETVAR on the one funnel),
+  // never a router command and never a fabricated value.
+  const gap = items.find(item => item.id === 'HATCHCREATIONGAP');
+  assert.ok(gap, 'the Options panel keeps its Gap Tolerance row');
+  assert.equal(gap.action, HATCH_GAP_TOLERANCE_ACTION);
+  assert.equal(gap.pendingKey, undefined, 'a live row states no refusal');
+  assert.equal(gap.command, undefined, 'the gap dialog has no router command');
+  assert.equal(gap.labelKey, 'ribbon.hatch.create.gap_tolerance');
+  assert.equal(typeof zh[gap.hintKey], 'string');
+  assert.equal(typeof en[gap.hintKey], 'string');
 });
 
 test('every live creation command is a name the router advertises', () => {
@@ -351,7 +363,7 @@ test('Boundary Set / Remove / Add are real option selectors consuming the curren
     allItems().filter(item => item.pendingKey !== undefined).map(item => [item.id, item]),
   );
   for (const id of [
-    'HATCHSELECTOBJECTS', 'HATCHBOUNDARYSETVIEWPORT', 'HATCHCREATIONGAP',
+    'HATCHSELECTOBJECTS', 'HATCHBOUNDARYSETVIEWPORT',
     'HATCHCREATIONASSOCIATIVE', 'HATCHCREATIONSEPARATE', 'HATCHDISPLAYBOUNDARY',
     'HATCHRETAINBOUNDARIES',
   ]) {
