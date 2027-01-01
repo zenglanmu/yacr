@@ -813,6 +813,11 @@ jobs:
           # Full mlightcad catalogue staged by scripts/build-android-ui.sh
           # (the APK's assets/fonts); WITH_FONTS=0 keeps the committed subset.
           WITH_FONTS: "1"
+          # Cold aarch64-release compilation of the CAD crates (acadrust/rvt/
+          # cadmpeg) peaks several GB per rustc; four parallel jobs starve the
+          # 16 GB ubuntu-latest runner and the hosted runner loses
+          # communication mid-build. Cap the parallel jobs so the job finishes.
+          CARGO_BUILD_JOBS: "2"
         run: bash scripts/build-android.sh --release --target aarch64
       - name: Fail if Cargo.lock was rewritten
         run: |
