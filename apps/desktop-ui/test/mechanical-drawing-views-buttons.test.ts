@@ -21,6 +21,10 @@ import {
   mechanicalHelpEntryFor,
   mechanicalHelpHintText,
 } from '../src/domains/mechanical/mechanical-help.ts';
+import {
+  currentModelViewTool,
+  resetModelViewToolStore,
+} from '../src/domains/drawing/model-view-tool.ts';
 
 const DRAWING_VIEW_ROW_IDS = [
   'mechanical.make_drawing',
@@ -34,6 +38,11 @@ const DRAWING_VIEW_ROW_IDS = [
   'mechanical.standard_3_view',
   'mechanical.section_view',
   'mechanical.detail_view',
+  'mechanical.model_view_base',
+  'mechanical.model_view_proj',
+  'mechanical.model_view_update',
+  'mechanical.model_view_detail',
+  'mechanical.model_view_section',
   'mechanical.view_palette',
   'mechanical.vports',
 ];
@@ -53,7 +62,7 @@ test('the Drawing Views panel carries the Section View and Detail View action ro
     DRAWING_VIEW_ROW_IDS,
     'Section View and Detail View sit after the standard three-view row and before View Palette',
   );
-  assert.equal(panel.items.length, 13, 'the Drawing Views panel has thirteen rows');
+  assert.equal(panel.items.length, 18, 'the Drawing Views panel has eighteen rows');
   const ids = panel.items.map(item => item.id);
   assert.equal(new Set(ids).size, ids.length, 'the Drawing row ids are unique');
 
@@ -76,6 +85,44 @@ test('the Drawing Views panel carries the Section View and Detail View action ro
   const viewPalette = panel.items.find(item => item.id === 'mechanical.view_palette');
   assert.ok(viewPalette, 'the View Palette row stays');
   assert.equal(viewPalette.action, SHELL_ACTIONS.viewPalette);
+});
+
+// Round 63: the five model-document view rows open the Model Views panel,
+// each asking it to show only its own tool section.
+test('the Drawing Views panel carries the five model-document view action rows', () => {
+  const items = drawingViewsPanel().items;
+  const expected = [
+    ['mechanical.model_view_base', 'drawingViewBase', 'draw.kind.viewbase', 'view', 'base'],
+    ['mechanical.model_view_proj', 'drawingViewProj', 'draw.kind.viewproj', 'viewFront', 'proj'],
+    ['mechanical.model_view_update', 'drawingViewUpdate', 'draw.kind.viewupdate', 'refresh', 'update'],
+    ['mechanical.model_view_detail', 'drawingViewDetail', 'draw.kind.viewdetail', 'zoomIn', 'detail'],
+    ['mechanical.model_view_section', 'drawingViewSection', 'draw.kind.viewsection', 'cut', 'section'],
+  ] as const;
+  for (const [id, token, labelKey, icon, tool] of expected) {
+    const item = items.find(entry => entry.id === id);
+    assert.ok(item, `${id} exists`);
+    assert.equal(item.labelKey, labelKey, id);
+    assert.equal(item.icon, icon, id);
+    assert.equal(item.action, SHELL_ACTIONS[token], `${id} carries its own shell action`);
+    assert.equal(item.command, undefined, `${id} opens the panel instead of firing a value-less command`);
+    assert.equal(item.hintKey, `${labelKey}.hint`, `${id} carries the command hint`);
+    assert.equal(item.pendingKey, undefined, `${id} is a real tool, not pending`);
+    resetDomainStore();
+    PANEL_ACTIONS[token as keyof typeof PANEL_ACTIONS]();
+    assert.equal(domainStoreSnapshot().focusedPanel, 'drawing.model_views', id);
+    assert.equal(domainStoreSnapshot().trayHidden, false, id);
+    assert.equal(currentModelViewTool(), tool, `${id} requests its own tool section`);
+    resetDomainStore();
+    resetModelViewToolStore();
+  }
+  for (const [id, token] of expected) {
+    assert.equal(SHELL_ACTIONS[token], token, id);
+    assert.equal(typeof PANEL_ACTIONS[token], 'function', id);
+  }
+  const tray = MECHANICAL_TRAY.find(panel => panel.id === 'drawing.model_views');
+  assert.ok(tray, 'the Model Views tray panel exists');
+  assert.equal(tray.kind, 'drawingModelViews');
+  assert.equal(tray.titleKey, 'drawing.panel.model_views');
 });
 
 test('SHELL_ACTIONS and PANEL_ACTIONS wire both drawing panels', () => {
@@ -149,8 +196,8 @@ test('Help Center first occurrences are the two Drawing tab action rows', async 
   assert.equal(mechanicalHelpHintText(tZh, detail), null);
   assert.equal(en['draw.kind.sectionview.hint'], undefined, 'no hint key is added');
   assert.equal(en['draw.kind.detailview.hint'], undefined, 'no hint key is added');
-  assert.equal(Object.keys(en).length, 11554, 'the catalog key count is unchanged');
-  assert.equal(Object.keys(zh).length, 11554, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(en).length, 11567, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(zh).length, 11567, 'the catalog key count is unchanged');
 });
 
 test('SECTIONVIEW and DETAILVIEW remain real commands dispatched by the panels', async () => {

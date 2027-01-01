@@ -11552,5 +11552,18 @@
   "tool.prompt.slice.pick_surface": "拾取精确实体的一个平面面作为切割平面",
   "status.tool_parameter.interfere_create": "创建干涉实体",
   "status.tool_parameter.interfere_create.hint": "开启时，INTERFERE 为每个重叠对创建一个精确交集实体（每次最多四个精确对）；关闭时只报告干涉。默认为关。",
-  "tool.prompt.mleader.next_or_text": "指定下一条引线点，或输入注释文字后按回车完成"
+  "tool.prompt.mleader.next_or_text": "指定下一条引线点，或输入注释文字后按回车完成",
+  "draw.kind.viewbase": "模型基础视图",
+  "draw.kind.viewbase.hint": "在图纸上选中要绘制的模型对象，然后运行 VIEWBASE FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|TRIMETRIC [SCALE <比例>] [HIDDEN]：把选中的精确实体或曲线投影到新的记录视图图层（VIEW_BASE_<n>），带视口与 VIEWBASE <方向> 标签。HIDDEN 另加虚线隐藏线图层。每张图纸最多容纳 4 个记录视图；视图是静态的，修改模型后需运行 VIEWUPDATE 才更新。",
+  "draw.kind.viewproj": "模型投影视图",
+  "draw.kind.viewproj.hint": "选中一个已记录的基础/投影视图图层（图纸只有一个记录视图时可不选），然后运行 VIEWPROJ FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|TRIMETRIC [SCALE <比例>] [HIDDEN]：按父视图记录的模型源在新方向重新投影为新的记录视图（VIEW_PROJ_<n>），带独立视口与 VIEWPROJ <方向> 标签。图纸已有 4 个记录视图时不能再添加；视图不随模型自动更新。",
+  "draw.kind.viewupdate": "更新模型视图",
+  "draw.kind.viewupdate.hint": "按各记录视图的源对象当前几何重建整份图形中的所有模型视图，一步撤销，无需选择。源缺失、非精确实体或视图图层缺失时以具名提示跳过；没有可绘制几何的视图保持不变；超出预算时整条命令拒绝且不写入任何内容。",
+  "draw.kind.viewdetail": "模型局部视图",
+  "draw.kind.viewdetail.hint": "在图纸上选中一个已记录的基础/投影视图图层（图纸只有一个记录视图时可不选），然后运行 VIEWDETAIL <x> <y> <半径> [SCALE <比例>] [HIDDEN]：x、y、半径取父视图投影平面内的圆盘圆心与半径。按该圆盘裁剪父视图投影，并添加圆边界与 DETAIL <字母> 标签；HIDDEN 另加隐藏线。这是投影平面的二维裁剪，不是三维深度剖切；视图不随模型自动更新。",
+  "draw.kind.viewsection": "模型剖视图",
+  "draw.kind.viewsection.hint": "在图纸上选中一个已记录的基础/投影视图图层（图纸只有一个记录视图时可不选），然后运行 VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <角度>] [SCALE <比例>] [HIDDEN]：(x1,y1)-(x2,y2) 为父视图投影平面内的剖线；ANGLE 旋转剖视图，SCALE 缩放其视口。按剖线左侧裁剪父视图投影，并添加 SECTION <字母>-<字母> 标签及父视图上的剖线标记；不含剖面线，也不是三维深度剖切。",
+  "drawing.panel.model_views": "模型视图",
+  "drawing.model_views.invalid": "请检查视图参数：比例与半径须为有限正数，剖线两端点不能重合，角度须为有限数值。",
+  "drawing.model_views.apply": "应用"
 }

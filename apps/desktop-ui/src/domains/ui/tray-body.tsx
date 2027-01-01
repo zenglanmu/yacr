@@ -29,6 +29,7 @@ import { DrawingNoteBody } from '../drawing/NotePanel.tsx';
 import { SymbolsPanelBody } from '../drawing/SymbolsPanel.tsx';
 import { DrawingBomBody } from '../drawing/BomPanel.tsx';
 import { ViewPaletteBody } from '../drawing/ViewPalette.tsx';
+import { DrawingModelViewsBody } from '../drawing/ModelViewPanel.tsx';
 import { DrawingTablesPanel } from '../drawing/DrawingTablesPanel.tsx';
 import { Make2dBody } from '../concept/Make2dPanel.tsx';
 import { ConceptTagsPanel } from '../concept/ConceptTagsPanel.tsx';
@@ -133,6 +134,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'drawingSymbols': return <SymbolsPanelBody />;
     case 'drawingBom': return <DrawingBomBody />;
     case 'drawingViewPalette': return <ViewPaletteBody />;
+    case 'drawingModelViews': return <DrawingModelViewsBody />;
     case 'drawingTables': return <DrawingTablesPanel />;
     case 'make2d': return <Make2dBody />;
     // The BIM dock mounts the shared Materials body directly in its More slot;

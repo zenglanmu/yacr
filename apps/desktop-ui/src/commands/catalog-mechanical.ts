@@ -67,4 +67,12 @@ export const MECHANICAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object
   // Round 58: INTERFERE is a real pairwise interference report/create command
   // (no longer a named refusal); the row stays appended so no shipped row moves.
   { id: 'INTERFERE', labelKey: 'draw.kind.interfere', icon: 'alert', group: 'properties' },
+  // Round 63: the model-document view family (VIEWBASE/VIEWPROJ/VIEWUPDATE/
+  // VIEWDETAIL/VIEWSECTION) is real in the router and reachable from the
+  // Model Views panel; appended last so no shipped row moves.
+  { id: 'VIEWBASE', labelKey: 'draw.kind.viewbase', icon: 'view', group: 'annotate' },
+  { id: 'VIEWPROJ', labelKey: 'draw.kind.viewproj', icon: 'viewFront', group: 'annotate' },
+  { id: 'VIEWUPDATE', labelKey: 'draw.kind.viewupdate', icon: 'refresh', group: 'annotate' },
+  { id: 'VIEWDETAIL', labelKey: 'draw.kind.viewdetail', icon: 'zoomIn', group: 'annotate' },
+  { id: 'VIEWSECTION', labelKey: 'draw.kind.viewsection', icon: 'cut', group: 'annotate' },
 ]);

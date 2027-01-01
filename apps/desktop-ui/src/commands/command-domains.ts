@@ -179,6 +179,10 @@ const MECHANICAL_COMMANDS = set([
   'MAKEDRAWING',
   'DRAWMODELITEMS', 'DRAWSMARTDIM', 'DRAWBOM',
   'DRAWVIEW', 'SECTIONVIEW', 'DETAILVIEW', 'DRAWNOTE',
+  // Round 63: the model-document view family (recorded base/projected views,
+  // manual rebuild, recorded detail/section views) is mechanical-only like the
+  // DRAWVIEW/SECTIONVIEW/DETAILVIEW selectors above.
+  'VIEWBASE', 'VIEWPROJ', 'VIEWUPDATE', 'VIEWDETAIL', 'VIEWSECTION',
   'REVISION', 'REVISIONTABLE',
   // The Sketch tab's construction-geometry toggle (mechanical-only).
   'CONSTRUCTION',

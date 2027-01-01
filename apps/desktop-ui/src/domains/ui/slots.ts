@@ -172,6 +172,7 @@ export type TrayPanelKind =
   | 'drawingSymbols'
   | 'drawingBom'
   | 'drawingViewPalette'
+  | 'drawingModelViews'
   | 'drawingTables'
   | 'make2d'
   | 'materials'

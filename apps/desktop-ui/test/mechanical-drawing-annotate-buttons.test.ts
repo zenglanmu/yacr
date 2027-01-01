@@ -311,7 +311,7 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
       `${id} still carries the same action token`,
     );
   }
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 181, 'the Help entry count grows by the stacked-balloon row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 186, 'the Help entry count grows by the stacked-balloon row');
 
   const en = await readCatalog('en') as Record<string, string>;
   const zh = await readCatalog('zh-CN') as Record<string, string>;
@@ -345,6 +345,6 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
   }
   assert.equal(typeof en['drawing.item.weld_symbol.hint'], 'string', 'the weld hint key already exists');
   assert.equal(typeof zh['drawing.item.weld_symbol.hint'], 'string', 'the weld hint key already exists');
-  assert.equal(Object.keys(en).length, 11554, 'the catalog key count is unchanged');
-  assert.equal(Object.keys(zh).length, 11554, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(en).length, 11567, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(zh).length, 11567, 'the catalog key count is unchanged');
 });

@@ -236,12 +236,12 @@ test('the real Help Center entry, candidate and visible hint counts stay in sync
   const visible = MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null);
   const visibleZh = MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tZh, entry) !== null);
 
-  assert.equal(rows.length, 181, 'the real deduplicated source yields 181 rows');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 181, 'the exported Help Center keeps all 181 rows');
-  assert.equal(explicit.length, 38, '38 first rows carry their own hintKey');
+  assert.equal(rows.length, 186, 'the real deduplicated source yields 186 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 186, 'the exported Help Center keeps all 186 rows');
+  assert.equal(explicit.length, 43, '43 first rows carry their own hintKey');
   assert.equal(candidates.length, 143, '143 first rows fall back to their naming candidate');
   assert.equal(backed.length, 10, 'ten naming candidates are backed by the real catalog');
-  assert.equal(visible.length, 48, '48 rows display a real hint (38 explicit + 10 fallback)');
+  assert.equal(visible.length, 53, '53 rows display a real hint (43 explicit + 10 fallback)');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(
       entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,

@@ -383,6 +383,18 @@ export const SHELL_ACTIONS = Object.freeze({
    * so the ribbon row must not fire a value-less command.
    */
   drawingDetail: 'drawingDetail',
+  /**
+   * Open the drawing Model Views tray panel (Round 63). The panel owns the
+   * direction/scale/coordinates/angle and sends the typed
+   * `VIEWBASE`/`VIEWPROJ`/`VIEWUPDATE`/`VIEWDETAIL`/`VIEWSECTION` line, so
+   * the ribbon rows must not fire a value-less command. Each action asks the
+   * panel to show only its own tool section.
+   */
+  drawingViewBase: 'drawingViewBase',
+  drawingViewProj: 'drawingViewProj',
+  drawingViewUpdate: 'drawingViewUpdate',
+  drawingViewDetail: 'drawingViewDetail',
+  drawingViewSection: 'drawingViewSection',
   // Opens the drawing View Palette tray panel. Chrome-local like the mates list:
   // the panel inserts a view through the existing `DRAWVIEW` spellings, so there
   // is no panel command of its own and no router token.

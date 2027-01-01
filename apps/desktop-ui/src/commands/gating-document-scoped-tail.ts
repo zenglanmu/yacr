@@ -300,4 +300,13 @@ export const DOCUMENT_SCOPED_COMMANDS_TAIL: readonly string[] = Object.freeze([
   // document; the start page has no document to edit.
   'REVISION',
   'REVISIONTABLE',
+  // Round 63: the model-document view family writes recorded views on the
+  // open drawing's active sheet; the start page has no sheet. `VIEWBASE` is
+  // deliberately absent here: its selection row in `SELECTION_REQUIREMENTS`
+  // already answers the no-drawing case with the same "open a drawing first"
+  // sentence (a document is not its only precondition).
+  'VIEWPROJ',
+  'VIEWUPDATE',
+  'VIEWDETAIL',
+  'VIEWSECTION',
 ]);

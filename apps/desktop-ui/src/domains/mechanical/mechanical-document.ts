@@ -207,6 +207,15 @@ const DRAWING_VIEWS = panel('mechanical.drawing.views', 'mechanical.panel.drawin
   // rows carry a shell action instead of a value-less command.
   { id: 'mechanical.section_view', labelKey: 'draw.kind.sectionview', icon: 'cut', action: SHELL_ACTIONS.drawingSection },
   { id: 'mechanical.detail_view', labelKey: 'draw.kind.detailview', icon: 'zoomIn', action: SHELL_ACTIONS.drawingDetail },
+  // Round 63: the model-document view family opens the Model Views panel.
+  // The panel owns the direction, scale, hidden-line switch, detail disc and
+  // cut line and dispatches the typed commands; each row asks it to show only
+  // its own tool section.
+  { id: 'mechanical.model_view_base', labelKey: 'draw.kind.viewbase', icon: 'view', action: SHELL_ACTIONS.drawingViewBase, hintKey: 'draw.kind.viewbase.hint' },
+  { id: 'mechanical.model_view_proj', labelKey: 'draw.kind.viewproj', icon: 'viewFront', action: SHELL_ACTIONS.drawingViewProj, hintKey: 'draw.kind.viewproj.hint' },
+  { id: 'mechanical.model_view_update', labelKey: 'draw.kind.viewupdate', icon: 'refresh', action: SHELL_ACTIONS.drawingViewUpdate, hintKey: 'draw.kind.viewupdate.hint' },
+  { id: 'mechanical.model_view_detail', labelKey: 'draw.kind.viewdetail', icon: 'zoomIn', action: SHELL_ACTIONS.drawingViewDetail, hintKey: 'draw.kind.viewdetail.hint' },
+  { id: 'mechanical.model_view_section', labelKey: 'draw.kind.viewsection', icon: 'cut', action: SHELL_ACTIONS.drawingViewSection, hintKey: 'draw.kind.viewsection.hint' },
   { id: 'mechanical.view_palette', labelKey: 'drawing.panel.view_palette', icon: 'drawing', action: SHELL_ACTIONS.viewPalette },
   { id: 'mechanical.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', hintKey: 'draw.kind.vports.hint' },
 ]);
