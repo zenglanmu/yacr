@@ -10,7 +10,7 @@
 // name whose first token is `PANEL` is therefore reserved: the parser reads it
 // as the keyword and refuses a missing/malformed thickness. The wire tail keeps
 // the typed keyword/name case. The catalogs add the four
-// `bim.curtainbyface.*` keys (11547 keys in both catalogs). This file covers
+// `bim.curtainbyface.*` keys (11549 keys in both catalogs). This file covers
 // the registry ownership, grammar matrix, BIM-domain admission, wire text and
 // catalog contracts; the `BimCurtainByFaceTools` panel/model and ribbon/tray
 // wiring are covered by the UI agent's panel tests.
@@ -206,11 +206,11 @@ test('round-51 CURTAINBYFACE keeps the typed keyword and name case on the wire',
   );
 });
 
-test('the round-51 curtain-by-face keys carry exact bilingual copy with 11547 keys', async () => {
+test('the round-51 curtain-by-face keys carry exact bilingual copy with 11549 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11547, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11547, 'en key count');
+  assert.equal(Object.keys(zh).length, 11549, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11549, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(
     Object.keys(zh).filter(key => key.startsWith('bim.curtainbyface.')).length,

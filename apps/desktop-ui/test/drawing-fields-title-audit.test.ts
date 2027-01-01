@@ -93,7 +93,7 @@ test('every field resolves its own catalog key, including the five added rows', 
   assert.ok(source.includes("t('drawing.fields.apply')"), 'Apply reuses the existing key');
 });
 
-test('both catalogs carry the five added title-field keys with exact copy and the 11547-key set', async () => {
+test('both catalogs carry the five added title-field keys with exact copy and the 11549-key set', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.deepEqual(
@@ -101,8 +101,8 @@ test('both catalogs carry the five added title-field keys with exact copy and th
     Object.keys(en).sort(),
     'zh-CN and en carry the same catalog key set',
   );
-  assert.equal(Object.keys(zh).length, 11547, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11547, 'en key count');
+  assert.equal(Object.keys(zh).length, 11549, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11549, 'en key count');
   assert.equal(zh['drawing.fields.project'], '项目名称');
   assert.equal(en['drawing.fields.project'], 'Project Name');
   assert.equal(zh['drawing.fields.author'], '作者');
