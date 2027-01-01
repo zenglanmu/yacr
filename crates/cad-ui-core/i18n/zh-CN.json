@@ -2269,7 +2269,7 @@
   "draw.kind.breakline": "折断线符号",
   "draw.kind.breakline.hint": "真实 2D 编辑：两点之间创建一条带锯齿折断符号的开放折线；符号宽 15%、深 5% 为本项目声明规则。",
   "draw.kind.mleaderalign": "对齐多重引线",
-  "draw.kind.mleaderalign.hint": "先选中至少两条模型空间多重引线（MTEXT 内容），再执行 MLEADERALIGN LEFT|RIGHT|CENTER [间距]：按现有文字 X 坐标对齐文本，可选按给定间距重排；引线箭头保持不动；整条命令一步撤销，失败时零写入。",
+  "draw.kind.mleaderalign.hint": "先选中至少两条模型空间多重引线（MTEXT 内容），再执行 MLEADERALIGN LEFT|RIGHT|CENTER [间距]、DISTRIBUTE [间距] 或 COLUMN <列数> <间距>：前三种按现有文字 X 坐标对齐文本，可选按给定间距重排；DISTRIBUTE 在最左与最右文字 X 之间等距分布（或从最左起按给定间距分布）；COLUMN 按列数与网格间距排成多列；四种模式互斥、不可组合；引线箭头保持不动；整条命令一步撤销，失败时零写入。",
   "draw.kind.mleaderedit": "编辑多重引线",
   "draw.kind.mleaderedit.hint": "先选中模型空间多重引线，再键入选项：ADD <x> <y> 追加一条引线、REMOVE <序号> 删除一条引线、TEXT <注释文字> 修改注释文本、PATHTYPE <序号> LINE|SPLINE|INVISIBLE、ARROWSIZE <序号> <正数> 或 BYSTYLE <序号> PATH|ARROW；一步撤销，失败时零写入；块、公差与无内容的多重引线不支持 TEXT，会被拒绝。",
   "draw.kind.mleadercollect": "合并多重引线",

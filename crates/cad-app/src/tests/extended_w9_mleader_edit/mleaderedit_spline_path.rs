@@ -364,6 +364,7 @@ pub(crate) fn mleaderalign_moves_the_annotation_and_keeps_a_spline_path() {
         CommandPayload::MLeaderAlign(Box::new(MLeaderAlignCommand {
             mode: MLeaderAlignMode::Left,
             spacing: None,
+            columns: None,
         })),
     )
     .expect("MLEADERALIGN moves the annotation of a spline-path leader");

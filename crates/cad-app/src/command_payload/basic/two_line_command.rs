@@ -209,6 +209,13 @@ pub enum MLeaderAlignMode {
     Right,
     /// Line the annotation text up on the mid X of the extreme text positions.
     Center,
+    /// Spread the annotation text X positions evenly between the leftmost and
+    /// rightmost existing text X (`DISTRIBUTE`, or at the typed pitch from the
+    /// leftmost one); the Y positions are kept.
+    Distribute,
+    /// Arrange the annotation texts on a grid of `columns` columns at the typed
+    /// pitch (top-to-bottom order fills the rows row-major).
+    Column,
 }
 impl MLeaderAlignMode {
     /// The upper-case token the typed line used (echoed in diagnostics).
@@ -217,18 +224,24 @@ impl MLeaderAlignMode {
             Self::Left => "LEFT",
             Self::Right => "RIGHT",
             Self::Center => "CENTER",
+            Self::Distribute => "DISTRIBUTE",
+            Self::Column => "COLUMN",
         }
     }
 }
 /// The input of `MLEADERALIGN`.
 ///
-/// The current selection is the object input; `spacing` is an optional vertical
-/// pitch (`Some(d)` re-spaces the aligned texts top-to-bottom at `d`, `None`
-/// only aligns X and keeps every current Y).
+/// The current selection is the object input. `spacing` is the pitch the typed
+/// line gave: for `LEFT`/`RIGHT`/`CENTER` it is the optional vertical re-spacing
+/// (`None` only aligns X and keeps every current Y), for `DISTRIBUTE` it is the
+/// optional X pitch between adjacent texts, and for `COLUMN` it is the mandatory
+/// grid pitch. `columns` is the `COLUMN` column count (`None` for every other
+/// mode; a non-`COLUMN` payload that carries one is refused as `mleaderalign.payload`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MLeaderAlignCommand {
     pub mode: MLeaderAlignMode,
     pub spacing: Option<f64>,
+    pub columns: Option<usize>,
 }
 /// The action of `MLEADEREDIT`.
 ///

@@ -22,7 +22,11 @@
 //!   kind; an empty text creates a content-less leader, and `CONTENT TOLERANCE`
 //!   reads the trailing text as the frame string;
 //! * `MLEADERALIGN LEFT|RIGHT|CENTER [spacing]` — align and optionally re-space
-//!   the selected leaders' text;
+//!   the selected leaders' text; `MLEADERALIGN DISTRIBUTE [spacing]` — spread
+//!   the text X positions evenly between the leftmost and rightmost (or at the
+//!   typed pitch from the leftmost); `MLEADERALIGN COLUMN <count> <spacing>` —
+//!   arrange the texts on a grid of the given column count and pitch. The three
+//!   are alternatives of one invocation and cannot be combined;
 //! * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>`, `PATHTYPE <index>
 //!   LINE|SPLINE|INVISIBLE`, `ARROWSIZE <index> <size>`, `BYSTYLE <index>
 //!   PATH|ARROW`, `TEXT <text…>` — add a leader line at the typed arrow, remove

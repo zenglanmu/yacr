@@ -60,6 +60,7 @@ pub(crate) fn mleaderalign_argument_is_a_mode_and_an_optional_positive_spacing()
         Some(MLeaderAlignCommand {
             mode: MLeaderAlignMode::Left,
             spacing: None,
+            columns: None,
         })
     );
     assert_eq!(
@@ -67,6 +68,7 @@ pub(crate) fn mleaderalign_argument_is_a_mode_and_an_optional_positive_spacing()
         Some(MLeaderAlignCommand {
             mode: MLeaderAlignMode::Right,
             spacing: Some(2.5),
+            columns: None,
         })
     );
     assert_eq!(
@@ -74,10 +76,83 @@ pub(crate) fn mleaderalign_argument_is_a_mode_and_an_optional_positive_spacing()
         Some(MLeaderAlignCommand {
             mode: MLeaderAlignMode::Center,
             spacing: None,
+            columns: None,
         })
     );
     for refused in [
         "", "MIDDLE", "LEFT 0", "LEFT -1", "LEFT 2 3", "LEFT NaN", "LEFT 1e2",
+    ] {
+        assert_eq!(parse_mleaderalign_argument(refused), None, "{refused}");
+    }
+}
+#[test]
+pub(crate) fn mleaderalign_argument_distributes_or_builds_a_column_grid() {
+    // `DISTRIBUTE [positive spacing]`: the optional pitch is a positive plain
+    // decimal, like the LEFT/RIGHT/CENTER spacing.
+    assert_eq!(
+        parse_mleaderalign_argument("DISTRIBUTE"),
+        Some(MLeaderAlignCommand {
+            mode: MLeaderAlignMode::Distribute,
+            spacing: None,
+            columns: None,
+        })
+    );
+    assert_eq!(
+        parse_mleaderalign_argument("d 2.5"),
+        Some(MLeaderAlignCommand {
+            mode: MLeaderAlignMode::Distribute,
+            spacing: Some(2.5),
+            columns: None,
+        })
+    );
+    // `COLUMN <count> <positive spacing>`: the count is a positive whole number
+    // and the pitch is mandatory.
+    assert_eq!(
+        parse_mleaderalign_argument("COLUMN 2 10"),
+        Some(MLeaderAlignCommand {
+            mode: MLeaderAlignMode::Column,
+            spacing: Some(10.0),
+            columns: Some(2),
+        })
+    );
+    assert_eq!(
+        parse_mleaderalign_argument("col 3 0.5"),
+        Some(MLeaderAlignCommand {
+            mode: MLeaderAlignMode::Column,
+            spacing: Some(0.5),
+            columns: Some(3),
+        })
+    );
+    // The four modes are alternatives of one invocation, not combinable flags;
+    // a repeated option, a missing/extra token, a zero/signed pitch, a zero or
+    // signed/fractional count and an exponent are all outside the grammar.
+    for refused in [
+        "DISTRIBUTE 0",
+        "DISTRIBUTE -1",
+        "DISTRIBUTE +2",
+        "DISTRIBUTE 1e2",
+        "DISTRIBUTE LEFT",
+        "DISTRIBUTE 2 3",
+        "DISTRIBUTE DISTRIBUTE",
+        "COLUMN",
+        "COLUMN 2",
+        "COLUMN 0 10",
+        "COLUMN -2 10",
+        "COLUMN +2 10",
+        "COLUMN 2.5 10",
+        "COLUMN two 10",
+        "COLUMN 2 0",
+        "COLUMN 2 -10",
+        "COLUMN 2 +10",
+        "COLUMN 2 1e2",
+        "COLUMN 2 10 20",
+        "COLUMN 2 10 LEFT",
+        "COLUMN 2 10 COLUMN 2 10",
+        "LEFT DISTRIBUTE",
+        "LEFT COLUMN 2 10",
+        "D 2 COLUMN 2 10",
+        // A usize overflow is not a count this grammar can express.
+        "COLUMN 184467440737095516160 10",
     ] {
         assert_eq!(parse_mleaderalign_argument(refused), None, "{refused}");
     }

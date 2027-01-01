@@ -61,17 +61,56 @@ pub fn parse_mledit_argument(argument: &str) -> Option<MlEditCommand> {
     }
 }
 
-/// `MLEADERALIGN <LEFT|RIGHT|CENTER> [positive spacing]`.
+/// `MLEADERALIGN <LEFT|RIGHT|CENTER> [positive spacing]`,
+/// `MLEADERALIGN DISTRIBUTE [positive spacing]` or
+/// `MLEADERALIGN COLUMN <positive column count> <positive spacing>`.
+///
+/// The four alignment modes are alternatives of one invocation, not combinable
+/// flags: each invocation performs one edit, matching the single-choice Options
+/// prompt. `DISTRIBUTE` (alias `D`) takes an optional positive pitch; `COLUMN`
+/// (alias `COL`) takes a positive whole column count and a mandatory positive
+/// pitch. A missing/extra token, a zero or signed pitch, a non-digit or zero
+/// count, or any combination of two mode words is outside the grammar
+/// (`mleaderalign.argument`, nothing written). The command layer re-validates the
+/// payload and owns the semantic refusals (`mleaderalign.spacing`,
+/// `mleaderalign.column_count`, `mleaderalign.payload`).
 pub fn parse_mleaderalign_argument(argument: &str) -> Option<MLeaderAlignCommand> {
     let tokens = tokens(argument);
-    if tokens.is_empty() || tokens.len() > 2 {
+    let (word, rest) = tokens.split_first()?;
+    if word.eq_ignore_ascii_case("DISTRIBUTE") || word.eq_ignore_ascii_case("D") {
+        if rest.len() > 1 {
+            return None;
+        }
+        let spacing = match rest.first() {
+            Some(token) => Some(parse_positive_decimal(token)?),
+            None => None,
+        };
+        return Some(MLeaderAlignCommand {
+            mode: MLeaderAlignMode::Distribute,
+            spacing,
+            columns: None,
+        });
+    }
+    if word.eq_ignore_ascii_case("COLUMN") || word.eq_ignore_ascii_case("COL") {
+        if rest.len() != 2 {
+            return None;
+        }
+        let count = parse_positive_usize(rest[0])?;
+        let spacing = parse_positive_decimal(rest[1])?;
+        return Some(MLeaderAlignCommand {
+            mode: MLeaderAlignMode::Column,
+            spacing: Some(spacing),
+            columns: Some(count),
+        });
+    }
+    if tokens.len() > 2 {
         return None;
     }
-    let mode = if tokens[0].eq_ignore_ascii_case("LEFT") || tokens[0].eq_ignore_ascii_case("L") {
+    let mode = if word.eq_ignore_ascii_case("LEFT") || word.eq_ignore_ascii_case("L") {
         MLeaderAlignMode::Left
-    } else if tokens[0].eq_ignore_ascii_case("RIGHT") || tokens[0].eq_ignore_ascii_case("R") {
+    } else if word.eq_ignore_ascii_case("RIGHT") || word.eq_ignore_ascii_case("R") {
         MLeaderAlignMode::Right
-    } else if tokens[0].eq_ignore_ascii_case("CENTER") || tokens[0].eq_ignore_ascii_case("C") {
+    } else if word.eq_ignore_ascii_case("CENTER") || word.eq_ignore_ascii_case("C") {
         MLeaderAlignMode::Center
     } else {
         return None;
@@ -80,7 +119,20 @@ pub fn parse_mleaderalign_argument(argument: &str) -> Option<MLeaderAlignCommand
         Some(token) => Some(parse_positive_decimal(token)?),
         None => None,
     };
-    Some(MLeaderAlignCommand { mode, spacing })
+    Some(MLeaderAlignCommand {
+        mode,
+        spacing,
+        columns: None,
+    })
+}
+/// A positive whole count: ASCII digits only (no sign, fraction or exponent),
+/// parsed into `usize` and strictly greater than zero.
+fn parse_positive_usize(token: &str) -> Option<usize> {
+    if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let value = token.parse::<usize>().ok()?;
+    (value > 0).then_some(value)
 }
 
 /// `MLEADER [STYLE <name>] [DOGLEG <length>] [DOGLEGANGLE <degrees>]

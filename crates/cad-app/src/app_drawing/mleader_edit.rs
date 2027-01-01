@@ -17,6 +17,42 @@
 //! are additionally re-spaced top-to-bottom at that pitch, anchored on the
 //! topmost current text Y; without it, every current Y is kept.
 //!
+//! ## `MLEADERALIGN DISTRIBUTE [spacing]`
+//!
+//! A bounded subset of AutoCAD's `Distribute` option (which, interactively, spaces
+//! content evenly between two picked points — this build has no pick step, so the
+//! endpoints are the selected texts themselves). The selected leaders are ordered
+//! left-to-right by their **existing** text X (ties keep the selection order; the
+//! order is stable and deterministic). Without `spacing`, the leftmost and
+//! rightmost text X stay fixed and the intermediate X positions are interpolated
+//! at equal gaps `(max - min) / (n - 1)`. With `spacing`, the leftmost text X is
+//! the anchor and every rank steps by that positive pitch (`min + spacing * rank`);
+//! the rightmost text may then move. Every current Y is kept. Sorted X order means
+//! the leader that was leftmost is rank 0 and the one that was rightmost is rank
+//! `n - 1`; two leaders without a pitch are already at their own extremes, so
+//! `DISTRIBUTE` is the declared no-op (`mleaderalign.unchanged`).
+//!
+//! ## `MLEADERALIGN COLUMN <count> <spacing>`
+//!
+//! A **declared extension** of this build: the 2026 AutoCAD `MLEADERALIGN` Options
+//! prompt offers `Distribute` / `Make leader segments parallel` / `Specify
+//! spacing` / `Use current spacing` (column arrangement belongs to
+//! `MLEADERCOLLECT` in AutoCAD). Here `COLUMN` arranges the selected annotation
+//! texts on a grid of `<count>` columns at a uniform `<spacing>` pitch (finite,
+//! strictly positive): leaders are ordered top-to-bottom by their existing text Y
+//! (ties keep the selection order), the grid's top-left cell is `(minimum current
+//! text X, maximum current text Y)`, and rank fills the rows row-major —
+//! `column = rank % count`, `row = rank / count`, target
+//! `(anchor_x + column * spacing, anchor_y - row * spacing)`. A leader already on
+//! its grid cell is not rewritten; if all are, the command is the declared no-op
+//! (`mleaderalign.unchanged`, no transaction). `<count>` must be between `1` and
+//! the number of selected leaders (`mleaderalign.column_count` otherwise); the
+//! pitch is mandatory (`mleaderalign.spacing` when absent or non-positive).
+//!
+//! The four modes are alternatives of one invocation — they cannot be combined
+//! (`MLEADERALIGN DISTRIBUTE LEFT` is outside the grammar and refused as
+//! `mleaderalign.argument`), matching the single-choice Options prompt.
+//!
 //! Each moved leader keeps its **arrow position** (the first vertex of every
 //! leader line) fixed and translates the annotation: the remaining leader
 //! vertices, every root's landing point and the text location all move by the
