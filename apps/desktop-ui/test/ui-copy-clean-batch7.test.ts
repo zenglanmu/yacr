@@ -1,4 +1,4 @@
-// Seventh batch of user-visible copy cleanup: the 171 `draw.kind.*.hint`
+// Seventh batch of user-visible copy cleanup: the 170 `draw.kind.*.hint`
 // values that used to expose the generic named-refusal/development sentence now
 // state only that the feature is unavailable in this version. Every `.label`
 // stays untouched.
@@ -124,7 +124,6 @@ const KEYS = [
   'draw.kind.expressmenu.hint',
   'draw.kind.expresstools.hint',
   'draw.kind.fademarkup.hint',
-  'draw.kind.flatshot.hint',
   'draw.kind.freespot.hint',
   'draw.kind.freeweb.hint',
   'draw.kind.gccoincident.hint',
@@ -186,10 +185,10 @@ const KEYS = [
 const DEV_COPY =
   /具名拒绝|Named refusal|refused by name|未建模|未实现|未接线|尚未实现|本构建|本宿主|本版本|宿主|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|\.unsupported:/i;
 
-test('the 171 batch-7 hints exist in both catalogs and state only unavailability', async () => {
+test('the 170 batch-7 hints exist in both catalogs and state only unavailability', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(KEYS.length, 171);
+  assert.equal(KEYS.length, 170);
   for (const key of KEYS) {
     assert.equal(zh[key], UNAVAILABLE_ZH, `zh-CN ${key}`);
     assert.equal(en[key], UNAVAILABLE_EN, `en ${key}`);

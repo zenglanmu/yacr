@@ -1133,6 +1133,14 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **工具参数状态投影**：`cad_status.toolParameters`（live 会话恒输出的 Flag 集合：`alignScale/arrayRotateItems/hatchDouble/breakFirstPoint/divideUseBlock/divideAlignBlock/interfereCreate`；无会话省略）；前端严格解析（缺省容忍/非 boolean 拒绝）、`interfereCreateEnabled(status)` 以投影为权威、未发布回退本地已接受写；SET 后下次快照反映；NEW/CLOSE 回默认 false；无新 i18n 键/minor。
 
 
+### Round 62：FLATSHOT 把选中的 3D 对象压平为 2D 块（2027-01-01）
+
+> 单 lane `flatshot`；验证记录 `docs/validation-flatshot-r62.md`。合成/契约证据；本轮 lane 未运行 cargo/npm（受并行轨道约束，**NOT RUN**），仅 `rustfmt` 与 python 静态门禁。
+
+- **`FLATSHOT`（`crates/cad-app/src/app_flatshot.rs`，`CommandId::FlatShot`，Work-only，裸命令）**：当前选择=顶层模型空间 `Body3d`（solid/sheet/wire）/`Mesh`；取活动视口相机 `view_basis()` 的 `right`/`up` 为纸面轴、`-forward` 为视向（默认顶视相机即 `u=+X,v=+Y,depth=+Z`）；复用 `app_drawing_view_hlr::{hidden_lines_with_axes, hidden_dashed_linetype, hidden_layer_attributes, layer_row}`（`MAKE2D` 的 `collect_filtered`+`hlr::classify`，仅所选源，固定预算 2000/4000/1e6/5000），超出 `drawing.view_hlr_budget`、空投影 `drawing.view_empty` 零写入；新 `FLATSHOT` 块定义 + 一个模型空间 `INSERT`（基/插入点=投影包围盒中心、单位变换；成员为 `z=0` 视图平面坐标 `LINE`：隐藏在前 `FLATSHOT_HIDDEN`（引用/同事务创建确定性 `DASHED` 行，已有行大小写不敏感复用且不改 pattern），可见在后 `FLATSHOT_VISIBLE`；块名/层名冲突 `_2.._10000`）；块、成员、INSERT、层、线型一条事务/一步撤销/redo，`block_patches`/`layer_patches`/`linetype_patches` 同记录；源对象不动；成功诊断 `flatshot.created` 并选中新 INSERT。拒绝零写入：`flatshot.selection`/`foreign_document`/`not_addressable`/`missing`/`not_model_space`/`unsupported_source`/`view_unavailable`/`name_exhausted`、`layer.locked`、Viewer `PermissionDenied`；`FLATSHOT <arg>` 不入 `ARGUMENT_SELECTORS`；边界：HLR 是显示三角化/边缓存采样，输出仅 `LINE` 段（无精确 `ARC`/`CIRCLE`）、无 `REPLACE`/`EXPORT`/对话框/按图层拆分、静态无关联更新、混合选择整命令拒绝；无 `.ymodel` minor 变化。
+- **命令计数/i18n/前端**：`CommandId` 471→**472**（`FlatShot`，Work-only）；`RefusalId` 296→**295**（移出 `Flatshot`）；`COMMAND_TABLE` +1（`FLATSHOT`），`REFUSAL_TABLE` −1；前端 `FLATSHOT` catalog 行从 `catalog-refusals.ts` 移入 `catalog-extended.ts`（display-only；id 未变），i18n 仅更新既有 `draw.kind.flatshot.hint` 值（键数/标签不变，11550 键）；`extended-wave17.test.ts` BATCH 180→179（FLATSHOT 移出）；`ui-copy-clean-batch7.test.ts` KEYS 171→170（FLATSHOT hint 不再是不可用句）；`crates/cad-app/src/tests/extended_refusal_names.rs` 296→295；`cad-ui-core` 命令词汇/`xclip` 计数测试同步。
+- **未验证**：`cargo test`/`cargo check`/`clippy`/`npm test`/`npm run build` 全部 **NOT RUN**（本 lane 禁运行）；真实宿主截图/GPU/非 Linux 载体无证据。
+
 ### Round 61：F2 命令历史文本窗口（2027-01-01）
 
 > 前端 lane `command-history-window`；验证记录 `docs/validation-command-history-window-r61.md`。合成/契约级；真实宿主窗口/像素/焦点/滚动 **NOT VERIFIED**。
@@ -2906,7 +2914,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `EXPRESSMENU` | **部分实现（具名拒绝）**：`expressmenu.unsupported: this build has no Express Tools menu/library loader` | 不写库/不升修订/不入历史 |
 | `EXPRESSTOOLS` | **部分实现（具名拒绝）**：`expresstools.unsupported: this build has no Express Tools menu/library loader` | 不写库/不升修订/不入历史 |
 | `FADEMARKUP` | **部分实现（具名拒绝）**：`fademarkup.unsupported: this build has no collaboration markup/trace model` | 不写库/不升修订/不入历史 |
-| `FLATSHOT` | **部分实现（具名拒绝）**：`flatshot.unsupported: 3D solids are not modeled, so there is nothing to flatten` | 不写库/不升修订/不入历史 |
+| `FLATSHOT` | **有界实现（Work-only，Round 62）**：选中顶层模型空间 `Body3d`（solid/sheet/wire）/`Mesh`，按活动视口相机 `right`/`up`/`-forward` 的当前视图方向，复用 `MAKE2D`/`DRAWVIEW HIDDEN` HLR（`collect_filtered`+`hlr::classify`、固定预算，超限 `drawing.view_hlr_budget`/空 `drawing.view_empty` 零写入）生成可见/隐藏 `LINE` 段；新建 `FLATSHOT` 块（重名 `_2.._10000`）并把块基/插入点设为投影包围盒中心、单位变换插入模型空间 `INSERT`；隐藏层 `FLATSHOT_HIDDEN` 引用/同事务创建 `DASHED` 线型行（复用规则同 `DRAWVIEW HIDDEN`，撤销同退），可见层 `FLATSHOT_VISIBLE`，层名重名 `_2.._10000`；块+成员+INSERT+层+线型同一事务/一步撤销/redo，源不动；`flatshot.selection`/`foreign_document`/`not_addressable`/`missing`/`not_model_space`/`unsupported_source`/`view_unavailable`/`name_exhausted` 与 `layer.locked`/Viewer 零写入；`FLATSHOT <arg>` 不进命令层（无 `ARGUMENT_SELECTORS` 改写）；输出仅 `LINE` 段（显示三角化 HLR，不保精确 `ARC`/`CIRCLE`），静态无关联更新；无 `REPLACE`/`EXPORT`/对话框，混合选择整命令拒绝；不升 `.ymodel` minor（沿用既有块表/层表/线型表） | 写块表/层表/线型表/实体表（一条事务）；无 minor；`docs/validation-flatshot-r62.md` |
 | `FREESPOT` | **部分实现（具名拒绝）**：`freespot.unsupported: 3D light objects are not modeled` | 不写库/不升修订/不入历史 |
 | `FREEWEB` | **部分实现（具名拒绝）**：`freeweb.unsupported: 3D light objects are not modeled` | 不写库/不升修订/不入历史 |
 | `GCCOINCIDENT` | **部分实现（具名拒绝）**：`gccoincident.unsupported: this build has no geometric-constraint model` | 不写库/不升修订/不入历史 |

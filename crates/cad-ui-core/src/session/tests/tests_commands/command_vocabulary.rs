@@ -52,6 +52,7 @@ command_selector_contract! {
     SectionProps => "SECTIONPROPS",
     InterferenceCheck => "INTERFERENCECHECK",
     DraftCheck => "DRAFTCHECK",
+    FlatShot => "FLATSHOT",
     MeasureGeom => "MEASUREGEOM",
     ConfirmMeasurement => "CONFIRM",
     CancelMeasurement => "CANCELMEASURE",

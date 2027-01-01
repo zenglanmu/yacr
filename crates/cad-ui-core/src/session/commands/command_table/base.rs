@@ -505,4 +505,7 @@ pub(super) const ROWS: &[Row] = &[
     // The mechanical Assembly mirror components (`MIRRORCOMPONENT <X|Y|Z>
     // [<offset>]`). Work-only; the current selection is the input.
     ("MIRRORCOMPONENT", CommandId::MirrorComponent),
+    // Round 62: FLATSHOT is a real payload-free Work-only command that flattens
+    // the selected 3D bodies/meshes into a 2D block using the live view direction.
+    ("FLATSHOT", CommandId::FlatShot),
 ];

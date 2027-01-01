@@ -2998,7 +2998,7 @@
   "draw.kind.fademarkup": "FADEMARKUP",
   "draw.kind.fademarkup.hint": "This feature is not available in this version.",
   "draw.kind.flatshot": "FLATSHOT",
-  "draw.kind.flatshot.hint": "This feature is not available in this version.",
+  "draw.kind.flatshot.hint": "Projects the selected 3D bodies or meshes along the current view direction into a new 2D block: visible lines and DASHED hidden lines are written in model space and one block reference is inserted at the projected bounds centre (one transaction and undo step; it replaces no source and exports no file).",
   "draw.kind.freespot": "FREESPOT",
   "draw.kind.freespot.hint": "This feature is not available in this version.",
   "draw.kind.freeweb": "FREEWEB",

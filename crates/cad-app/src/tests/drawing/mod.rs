@@ -696,6 +696,8 @@ mod interference_multi;
 mod interference_ignore_hidden;
 // `DRAFTCHECK`: read-only draft analysis of one exact body.
 mod draft_check;
+// `FLATSHOT`: selected 3D bodies/meshes flattened into one static 2D block.
+mod flatshot;
 // `THICKEN`: one planar sheet body offset into a closed solid.
 mod thicken;
 // The simple vertical HOLE feature (fake-modeler contract).
