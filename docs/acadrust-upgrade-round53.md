@@ -293,3 +293,8 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 
 - VIEWDETAIL/VIEWSECTION 模型文档详图/剖视（minor 129）；SLICE Object/Surface 平面；F2 命令历史文本窗口；跨表 AcExpr `table(%<\_ObjIdx n>%)` 引用（minor 130）；ATTEXT/-EATTEXT/EATTEXT 属性提取（CDF/SDF 模板）；MLEADER 交互多顶点捕获 + ADDVERTEX/REMOVEVERTEX；HPGAPTOL 扩展到 HATCHEDIT 与关联重建；FILLETEDGE/CHAMFEREDGE 多边一次事务。
 - 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；`BEDIT`/`BCLOSE` 块编辑器；`PUBLISH` 批量发布；`IMPORT`/`-WBLOCK` 交互；`DIMASSOC` 对象图（DXF/DWG `ACAD_DIMASSOC`）；ATTEXT DXF 格式与 `-ATTEXT`；VIEWSECTION 3D 深度/剖面线；SLICE 其它平面类型；F2 与宿主 TEXTSCR 统一。
+
+## 13. Round 62 进展（2027-01-01，8 条并行 lane）
+
+- BEDIT/BCLOSE 有界块编辑器会话；PUBLISH 裸报告/64 页预算收尾（PDF/DSD 已在 main）；FLATSHOT 3D→2D 块；ATTEXT DXF 有界子集 + 15 个 BL: 模板字段；图层状态管理器状态投影/摘要/上限提示；DIMBREAK 关联交叉源（minor 131）；CONVTOMESH 精确体→三角网格；3DALIGN 三点对刚体三维对齐。
+- 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；`IMPORT`/`-WBLOCK` 交互；`DIMASSOC` 对象图（ACAD_DIMASSOC）；`BSAVE`/`BSAVEAS`；PUBLISH DWF/多文档/后台；ATTEXT `-ATTEXT`/`C:QUOTE`/`C:DELIM`；FLATSHOT 精确弧/REPLACE/EXPORT；3DALIGN 1/2 点与缩放形式。

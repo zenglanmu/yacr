@@ -94,14 +94,26 @@ pub(crate) fn bedit_resolves_names_exactly_then_case_insensitively() {
     );
     close_discard(&mut app, &mut session).expect("discard");
 
-    // A unique case-insensitive match resolves.
-    let clones = begin(&mut app, &mut session, "DOOR");
-    assert_eq!(session.block_edit.active().unwrap().block, BlockId(1));
-    assert_eq!(
-        session.block_edit.clone_of(EntityId(clones[0])),
-        Some(EntityId(101))
+    // A query that matches neither spelling exactly but both case-insensitively
+    // is ambiguous and is refused; nothing is written and no session opens.
+    let before_ambiguous = revision(&app);
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::BlockEdit,
+        CommandPayload::BEdit("DOOR".into()),
+    )
+    .expect_err("DOOR matches both Door and door only case-insensitively");
+    assert!(
+        error_text(&error).contains("bedit.ambiguous_block"),
+        "{error:?}"
     );
-    close_discard(&mut app, &mut session).expect("discard");
+    assert_eq!(
+        revision(&app),
+        before_ambiguous,
+        "the ambiguous query writes nothing"
+    );
+    assert!(!session.block_edit.is_active());
 
     // `door` is an exact match for block 2.
     let clones = begin(&mut app, &mut session, "door");

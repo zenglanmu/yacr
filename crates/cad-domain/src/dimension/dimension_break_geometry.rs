@@ -189,6 +189,39 @@ pub fn breaks_overlap(a: &DimensionBreak, b: &DimensionBreak) -> bool {
     hi.min(len) - lo.max(0.0) > 1e-9
 }
 
+/// Whether `gap` lies entirely inside the interval of `old` (same target) and
+/// every source of `gap` is already recorded on `old`.
+fn gap_is_covered_by(old: &DimensionBreak, gap: &DimensionBreak) -> bool {
+    if old.target() != gap.target() {
+        return false;
+    }
+    let old_start = old.start();
+    let old_end = old.end();
+    let dx = old_end.x - old_start.x;
+    let dy = old_end.y - old_start.y;
+    let len = (dx * dx + dy * dy).sqrt();
+    if len <= 1e-12 {
+        return false;
+    }
+    let ux = dx / len;
+    let uy = dy / len;
+    let project = |p: Point3| (p.x - old_start.x) * ux + (p.y - old_start.y) * uy;
+    let g0 = project(gap.start());
+    let g1 = project(gap.end());
+    let (lo, hi) = if g0 <= g1 { (g0, g1) } else { (g1, g0) };
+    if lo < -1e-9 || hi > len + 1e-9 {
+        return false;
+    }
+    if gap.sources().is_empty() {
+        return false;
+    }
+    gap.sources().iter().all(|source| {
+        old.sources()
+            .iter()
+            .any(|old_source| old_source.entity() == source.entity())
+    })
+}
+
 /// Merge the new breaks into the stored list: a new gap replaces every existing
 /// gap it overlaps on the same target line; disjoint existing gaps are kept;
 /// duplicate new gaps collapse to one. Deterministic order by
@@ -200,6 +233,14 @@ pub fn merge_breaks(existing: &[DimensionBreak], new: &[DimensionBreak]) -> Vec<
             .iter()
             .any(|kept| kept.target() == gap.target() && breaks_overlap(kept, gap))
         {
+            continue;
+        }
+        // A crossing already recorded inside an existing associative gap (all
+        // its sources are listed there and its interval is covered) is already
+        // satisfied: repeating the same DIMBREAK must stay the named no-op
+        // instead of replacing the merged multi-source gap with the single new
+        // crossing.
+        if existing.iter().any(|old| gap_is_covered_by(old, gap)) {
             continue;
         }
         new_unique.push(gap.clone());

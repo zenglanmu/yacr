@@ -36,8 +36,8 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use crate::EntityId;
 use crate::dimension_synthesis::{add, dot, length, perpendicular, project_onto_line, scale, sub};
+use crate::EntityId;
 
 /// The fixed width (drawing units) of a `DIMBREAK` gap: every crossing records
 /// `center - u * width/2 .. center + u * width/2` along the broken line, where

@@ -158,9 +158,9 @@ pub(crate) fn bclose_save_replaces_members_adopts_new_entities_and_is_one_undo_s
         SpaceId::Model,
         "the working copies are restored in model space"
     );
-    assert_eq!(
-        drawing.entity(EntityId(clones[1])).unwrap().space,
-        SpaceId::Model
+    assert!(
+        drawing.entity(EntityId(clones[1])).is_none(),
+        "the clone erased before SAVE stays erased; its ERASE is an earlier undo step"
     );
     assert_eq!(model_count(&app), 4);
     assert!(

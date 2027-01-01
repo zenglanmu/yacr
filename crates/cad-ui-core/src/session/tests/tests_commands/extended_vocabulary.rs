@@ -225,6 +225,8 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::MatListExport
                 | ExtendedCommandId::SheetListExport
                 | ExtendedCommandId::RevisionTableExport
+                // 3DALIGN transforms the selection between two 3D point frames.
+                | ExtendedCommandId::ThreeDAlign
                 // SPLINEDIT edits one spline's control points/open/close/reverse.
                 | ExtendedCommandId::SplineEdit
                 // FIELD creates a field-bearing MTEXT and its fields row.

@@ -1,15 +1,7 @@
-//! R60 `DIMJOGLINE` / `DIMBREAK` contracts: real bounded writes on a linear or
-//! aligned dimension, the persisted records, the derived display geometry and
-//! every named refusal. `DIMJOGLINE ADD <x> <y>` projects the point onto the
-//! dimension line and stores one jog (height = the style arrow size; fallback
-//! `1.0`); the display gains a raised rectangular jog symbol; measurement and
-//! text are unchanged; repeated ADD overwrites, an identical ADD /
-//! REMOVE-without-jog is the named no-op. `DIMBREAK` records fixed-width gaps
-//! (1.0 unit) on the drawn dimension/extension lines at the crossings with
-//! selected LINE/POLYLINE/CIRCLE/ARC entities; the display lines are split at
-//! the gap and the crossing entities are never modified; with only the
-//! dimension selected every break is removed. Both commands are Work-only; the
-//! records survive a snapshot reopen round trip and a MOVE transform.
+//! R60/R62 `DIMJOGLINE` / `DIMBREAK` contracts: real bounded writes on linear or
+//! aligned dimensions, persisted records, derived display geometry, crossing
+//! source links, undo and every named refusal (`DIMBREAK` gaps merge when they
+//! touch and list their sources; a repeated crossing is a named no-op).
 
 #![allow(unused_imports, unused_macros)]
 use super::dimension_edit::{ent, p3, standard_style, synthesized};
@@ -687,13 +679,21 @@ fn dimbreak_covers_multiple_target_lines_and_multiple_crossing_types() {
         CommandPayload::None,
     )
     .unwrap();
+    // The polyline gap merges with the two arc gaps into 3.5..6.5, listing both
+    // crossing sources.
     let with_polyline = stored_dimension(&app3, DIM);
     assert_eq!(
         with_polyline.breaks().len(),
-        3,
+        1,
         "{:?}",
         with_polyline.breaks()
     );
+    let merged = &with_polyline.breaks()[0];
+    assert!(
+        approx(merged.start().x, 3.5) && approx(merged.end().x, 6.5),
+        "{merged:?}"
+    );
+    assert_eq!(merged.sources().len(), 2, "both crossings are recorded");
     let undo_after = undo_depth(&app3);
     let out = execute(
         &mut app3,

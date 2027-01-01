@@ -189,11 +189,13 @@ test('the manager entry and real restore/delete/save dispatch are unchanged', as
   );
   const tools = await readModule('components/LayersPaletteTools.tsx');
   const dialog = await readModule('components/LayerStatesDialog.tsx');
+  const actions = await readModule('layers/command-invoke.ts');
   assert.ok(tools.includes("t('layers.states.manager')"));
   assert.ok(tools.includes('onClick={onOpenStates}'));
   assert.ok(tools.includes('aria-expanded={statesOpen}'));
+  assert.ok(actions.includes("labelKey: 'layers.states.delete'"));
+  assert.ok(dialog.includes('{t(action.labelKey)}'));
   assert.ok(dialog.includes("t('layers.states.restore')"));
-  assert.ok(dialog.includes("t('layers.states.delete')"));
   assert.ok(dialog.includes('disabled={!canNew}'));
   assert.ok(dialog.includes('disabled={!canDelete || confirmDelete !== null}'));
   assert.ok(dialog.includes('disabled={!selected || loading || busy || noDocument}'));

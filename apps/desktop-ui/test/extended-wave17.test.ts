@@ -1,4 +1,4 @@
-// The 2026-11-10 Wave 17-24 batch: 179 catalogued refusals/reports (NAVBAR/NAVVCUBE became real settings commands; the seven ADR-0056 action-recorder names, MATBROWSEROPEN/MATEDITOROPEN, Round 58 INTERFERE, Round 59 GEOGRAPHICLOCATION and Round 62 FLATSHOT and CONVTOMESH graduated). The user-facing hints for the 170 unsupported names use the short unavailable sentence; nine keep specific supported boundaries.
+// The 2026-11-10 Wave 17-24 batch: 178 catalogued refusals/reports (NAVBAR/NAVVCUBE became real settings commands; the seven ADR-0056 action-recorder names, MATBROWSEROPEN/MATEDITOROPEN, Round 58 INTERFERE, Round 59 GEOGRAPHICLOCATION and Round 62 FLATSHOT and CONVTOMESH graduated). The user-facing hints for the 170 unsupported names use the short unavailable sentence; nine keep specific supported boundaries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -17,7 +17,7 @@ async function iconNames(){const map=(await readModule('icons.tsx')).match(/cons
 const slug=id=>`draw.kind.${id.startsWith('-')?`dash${id.slice(1)}`:id}`.toLowerCase();
 test('every Wave 17-24 command is catalogued once with real keys', async()=>{
   const zh=await readCatalog('zh-CN'), en=await readCatalog('en'), glyphs=await iconNames();
-  assert.equal(BATCH.length,179);
+  assert.equal(BATCH.length,178);
   for(const id of BATCH){const rows=COMMAND_CATALOG.filter(c=>c.id===id);assert.equal(rows.length,1,id);const [row]=rows;
     assert.equal(row.labelKey,slug(id),id);assert.ok(glyphs.has(row.icon),`${id} icon`);
     for(const [loc,cat] of [['zh-CN',zh],['en',en]]){assert.equal(typeof cat[row.labelKey],'string',`${loc} ${id}`);assert.equal(typeof cat[`${row.labelKey}.hint`],'string',`${loc} ${id}`);}

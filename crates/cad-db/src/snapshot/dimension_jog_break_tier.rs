@@ -66,8 +66,8 @@ fn payload_has_dimension_line_decorations(value: &serde_json::Value) -> bool {
 fn payload_has_dimension_break_sources(value: &serde_json::Value) -> bool {
     match value {
         serde_json::Value::Object(map) => {
-            if map.get("class").and_then(serde_json::Value::as_str) == Some("cad:Dimension") {
-                if map
+            if map.get("class").and_then(serde_json::Value::as_str) == Some("cad:Dimension")
+                && map
                     .get("breaks")
                     .and_then(serde_json::Value::as_array)
                     .is_some_and(|rows| {
@@ -76,9 +76,8 @@ fn payload_has_dimension_break_sources(value: &serde_json::Value) -> bool {
                                 .is_some_and(|object| object.contains_key("sources"))
                         })
                     })
-                {
-                    return true;
-                }
+            {
+                return true;
             }
             map.values().any(payload_has_dimension_break_sources)
         }
