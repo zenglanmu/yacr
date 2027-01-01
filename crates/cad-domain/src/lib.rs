@@ -87,7 +87,8 @@ pub use dimension_synthesis::{
     readable_angle, resolve_measurement_text, SynthesizedDimension,
 };
 pub use field::{
-    FieldChild, FieldHostKind, FieldRow, FieldSpan, MAX_FIELDS_PER_HOST, MAX_FIELD_NESTING_DEPTH,
+    FieldChild, FieldHostKind, FieldObjectRef, FieldRow, FieldSpan, MAX_FIELDS_PER_HOST,
+    MAX_FIELD_NESTING_DEPTH, MAX_FIELD_OBJECT_REFS,
 };
 pub use georeference::{
     GeoReference, GeoReferenceAxis, GeoReferenceKind, GEOREFERENCE_DEFINITION_MAX_CHARS,

@@ -38,6 +38,7 @@ fn field_row(
             evaluation_option: 63,
             display: (*display).into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         })
         .collect();
     FieldRow::from_parts_at(entity, host, template.to_string(), mtext, spans)

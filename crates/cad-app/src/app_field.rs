@@ -242,6 +242,7 @@ impl Application {
             evaluation_option,
             display: display.clone(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         };
         let row = FieldRow::from_parts(entity_id, FIELD_TEMPLATE.to_string(), true, vec![span])
             .map_err(CadError::Invariant)?;

@@ -18,10 +18,10 @@ use cad_db::{
     DrawingDatabaseBuilder, Layer, MemorySink, MemorySource, TableKind,
 };
 use cad_domain::{
-    DatabaseId, DocumentIdentity, EntityId, FieldHostKind, FieldRow, FieldSpan, LayerId, ObjectId,
-    Point3, Revision, SemanticGeometry, StyleId, TableCellAlignment, TableCellBorders,
-    TableCellFormat, TableCellGeometry, TableCellState, TableColumnGeometry, TableFrame,
-    TableGeometry, TableParts, TableRowGeometry, TextAlignH, TextAlignV, UnitContext,
+    DatabaseId, DocumentIdentity, EntityId, FieldHostKind, FieldObjectRef, FieldRow, FieldSpan,
+    LayerId, ObjectId, Point3, Revision, SemanticGeometry, StyleId, TableCellAlignment,
+    TableCellBorders, TableCellFormat, TableCellGeometry, TableCellState, TableColumnGeometry,
+    TableFrame, TableGeometry, TableParts, TableRowGeometry, TextAlignH, TextAlignV, UnitContext,
     DEFAULT_TEXT_WIDTH_FACTOR,
 };
 use cad_store_zip::{ZipDocumentStore, MANIFEST_ENTRY};
@@ -42,6 +42,7 @@ fn date_field_row(text: &str) -> FieldRow {
             evaluation_option: 32,
             display: text.into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         }],
     )
     .expect("the field row is structurally valid")
@@ -55,6 +56,7 @@ fn nested_expr_row(text: &str) -> FieldRow {
         evaluation_option: 63,
         display: String::new(),
         children: Vec::new(),
+        object_refs: Vec::new(),
     };
     FieldRow::from_parts(
         EntityId(1),
@@ -69,6 +71,7 @@ fn nested_expr_row(text: &str) -> FieldRow {
             evaluation_option: 63,
             display: text.into(),
             children: vec![leaf("\\AcVar Title"), leaf("\\AcVar Author")],
+            object_refs: Vec::new(),
         }],
     )
     .expect("the nested field row is structurally valid")
@@ -185,6 +188,7 @@ fn cell_field_row(text: &str) -> FieldRow {
             evaluation_option: 32,
             display: text.into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         }],
     )
     .expect("the cell field row is structurally valid")
@@ -328,6 +332,7 @@ fn a_text_edit_that_no_longer_matches_the_template_drops_the_field_row() {
             evaluation_option: 32,
             display: "2026-12-21".into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         }],
     )
     .expect("row");
@@ -496,6 +501,170 @@ fn a_lower_minor_archive_carrying_nested_child_fields_is_refused() {
         assert!(
             error.detail.contains("tables/fields.json")
                 && error.detail.contains("nested child fields"),
+            "minor {minor}: {}",
+            error.detail
+        );
+    }
+}
+
+/// A `tables/fields.json` TEXT row whose `AcExpr` formula carries a resolved
+/// cross-table object reference to the TABLE entity 1.
+fn cross_table_snapshot() -> DocumentSnapshot {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .expect("layer");
+    builder.insert_entity(table_entity("5")).expect("table");
+    let mut text = text_entity("5");
+    text.id = EntityId(2);
+    text.object.id = ObjectId(2);
+    builder.insert_entity(text).expect("text");
+    let row = FieldRow::from_parts(
+        EntityId(2),
+        "%<\\_FldIdx 0>%".into(),
+        false,
+        vec![FieldSpan {
+            start: 0,
+            end: 0,
+            evaluator: "AcExpr".into(),
+            code: "\\AcExpr (table(%<\\_ObjIdx 0>%).evaluate(A1))".into(),
+            format: String::new(),
+            evaluation_option: 63,
+            display: "5".into(),
+            children: Vec::new(),
+            object_refs: vec![FieldObjectRef {
+                index: 0,
+                entity: EntityId(1),
+            }],
+        }],
+    )
+    .expect("the cross-table field row is valid");
+    builder.set_field_rows(vec![row]);
+    let db = builder.finish().expect("database");
+    db.snapshot(
+        UnitContext::drawing_units(),
+        DocumentIdentity::Temporary(1),
+        Vec::new(),
+        db.revision(),
+    )
+    .expect("snapshot")
+}
+
+/// A row whose only object references sit on its nested child field.
+fn nested_cross_refs_row(text: &str) -> FieldRow {
+    let child = cad_domain::FieldChild {
+        evaluator: "AcExpr".into(),
+        code: "\\AcExpr (table(%<\\_ObjIdx 0>%).evaluate(A1))".into(),
+        format: String::new(),
+        evaluation_option: 63,
+        display: text.into(),
+        children: Vec::new(),
+        object_refs: vec![FieldObjectRef {
+            index: 0,
+            entity: EntityId(1),
+        }],
+    };
+    FieldRow::from_parts(
+        EntityId(1),
+        "%<\\_FldIdx 0>%".into(),
+        false,
+        vec![FieldSpan {
+            start: 0,
+            end: 0,
+            evaluator: "AcExpr".into(),
+            code: "\\AcExpr (0+%<\\_FldIdx 0>%)".into(),
+            format: String::new(),
+            evaluation_option: 63,
+            display: text.into(),
+            children: vec![child],
+            object_refs: Vec::new(),
+        }],
+    )
+    .expect("the nested cross-table field row is valid")
+}
+
+#[test]
+fn field_object_refs_are_written_at_minor_130_and_read_back() {
+    let bytes = write_bytes(&cross_table_snapshot());
+    assert_eq!(minor_of(&bytes), 130);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_fields());
+    assert!(loaded.snapshot.has_field_object_refs());
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Fields)
+        .expect("the field table");
+    assert_eq!(
+        rows[0]["fields"][0]["object_refs"][0]["index"],
+        Value::from(0)
+    );
+    assert_eq!(
+        rows[0]["fields"][0]["object_refs"][0]["entity"],
+        Value::from(1)
+    );
+    let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
+    let row = reopened.field_row(EntityId(2)).expect("the field row");
+    assert_eq!(
+        row.fields[0].object_refs,
+        vec![FieldObjectRef {
+            index: 0,
+            entity: EntityId(1),
+        }]
+    );
+    assert_eq!(
+        row.fields[0].code,
+        "\\AcExpr (table(%<\\_ObjIdx 0>%).evaluate(A1))"
+    );
+    assert!(row.validate_against_text("5"));
+}
+
+#[test]
+fn nested_child_object_refs_are_written_at_minor_130_and_read_back() {
+    let bytes = write_bytes(&snapshot("5", Some(nested_cross_refs_row("5"))));
+    assert_eq!(minor_of(&bytes), 130);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_fields());
+    assert!(loaded.snapshot.has_field_nested_children());
+    assert!(loaded.snapshot.has_field_object_refs());
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Fields)
+        .expect("the field table");
+    assert_eq!(
+        rows[0]["fields"][0]["children"][0]["object_refs"][0]["entity"],
+        Value::from(1)
+    );
+    let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
+    let row = reopened.field_row(EntityId(1)).expect("the field row");
+    assert_eq!(
+        row.fields[0].children[0].object_refs,
+        vec![FieldObjectRef {
+            index: 0,
+            entity: EntityId(1),
+        }]
+    );
+}
+
+#[test]
+fn a_lower_minor_archive_carrying_object_refs_is_refused() {
+    let bytes = write_bytes(&cross_table_snapshot());
+    for minor in [128_u64, 125, 120, 72] {
+        let lowered = with_minor(&bytes, minor);
+        let error = read_error(&lowered);
+        assert_eq!(
+            error.marker,
+            cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+            "minor {minor}: {}",
+            error.detail
+        );
+        assert!(
+            error.detail.contains("tables/fields.json") && error.detail.contains("object_refs"),
             "minor {minor}: {}",
             error.detail
         );

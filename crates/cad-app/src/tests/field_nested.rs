@@ -27,6 +27,7 @@ fn leaf(evaluator: &str, code: &str, display: &str) -> FieldChild {
         evaluation_option: 63,
         display: display.into(),
         children: Vec::new(),
+        object_refs: Vec::new(),
     }
 }
 
@@ -58,6 +59,7 @@ fn nested_row(
             evaluation_option: 63,
             display: display.into(),
             children: nested_titles(),
+            object_refs: Vec::new(),
         }],
     )
     .expect("the nested field row is valid")

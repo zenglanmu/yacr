@@ -97,19 +97,19 @@ impl<'a> ImporterBuilder<'a> {
             .insert(common.handle.value(), entity_id);
         // A TEXT/MTEXT/ATTDEF field host drafted during `convert` now gets the
         // real entity id and is installed into the database's field table.
-        if let Some(mut row) = self.pending_field_rows.remove(&common.handle.value()) {
+        if let Some((mut row, pending)) = self.pending_field_rows.remove(&common.handle.value()) {
             row.entity = entity_id;
             if row.validate_structure().is_ok() {
-                self.builder.push_field_row(row);
+                self.install_field_row(row, pending);
             }
         }
         // A TABLE cell field row drafted in `field_table_host` gets the
         // imported table entity id; the row already names its cell.
         if let Some(rows) = self.pending_cell_field_rows.remove(&common.handle.value()) {
-            for mut row in rows {
+            for (mut row, pending) in rows {
                 row.entity = entity_id;
                 if row.validate_structure().is_ok() {
-                    self.builder.push_field_row(row);
+                    self.install_field_row(row, pending);
                 }
             }
         }
@@ -141,11 +141,11 @@ impl<'a> ImporterBuilder<'a> {
             let Ok(handle_value) = u64::from_str_radix(source, 16) else {
                 continue;
             };
-            if let Some(row) = self.pending_field_rows.remove(&handle_value) {
+            if let Some((row, pending)) = self.pending_field_rows.remove(&handle_value) {
                 let mut row = row.with_host(cad_domain::FieldHostKind::Attribute { index });
                 row.entity = entity_id;
                 if row.validate_structure().is_ok() {
-                    self.builder.push_field_row(row);
+                    self.install_field_row(row, pending);
                 }
             }
         }

@@ -417,12 +417,26 @@ struct ImporterBuilder<'a> {
     ///
     /// Filled while `convert` inspects a TEXT/MTEXT/ATTDEF/ATTRIB host and
     /// drained in `push_entity` once the local `EntityId` is allocated.
-    pending_field_rows: HashMap<u64, cad_domain::FieldRow>,
+    pending_field_rows: HashMap<u64, PendingInstalledFieldRow>,
     /// Field rows awaiting the imported TABLE entity id, keyed by the source
     /// table handle. Each row already carries its cell host location
     /// (0-based row/column); `push_entity` fills in the entity id.
-    pending_cell_field_rows: HashMap<u64, Vec<cad_domain::FieldRow>>,
+    pending_cell_field_rows: HashMap<u64, Vec<PendingInstalledFieldRow>>,
+    /// Field rows carrying pending `%<\_ObjIdx N>%` references whose target
+    /// entity ids are resolved once every source handle has an imported id
+    /// (`flush_field_rows` after `read_entities`).
+    deferred_field_rows: Vec<PendingInstalledFieldRow>,
+    /// Named `import.field_object_ref_unsupported` reasons gathered while
+    /// modeling and resolving field object references; emitted once in `run`.
+    field_object_ref_issues: Vec<String>,
 }
+
+/// One modeled field row plus its pending `%<\_ObjIdx N>%` references, waiting
+/// for its host entity id and (for an object reference) its target entity id.
+pub(crate) type PendingInstalledFieldRow = (
+    cad_domain::FieldRow,
+    crate::field_eval::PendingFieldObjectRefs,
+);
 
 /// Source facts of one external-reference block.
 ///

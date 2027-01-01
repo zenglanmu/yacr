@@ -33,3 +33,4 @@
 use crate::EntityId;
 include!("max_fields.rs");
 include!("row_round.rs");
+include!("field_object_refs.rs");

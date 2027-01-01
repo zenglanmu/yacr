@@ -546,6 +546,16 @@ pub(crate) const FORMAT_MINOR_DRAWING_VIEW_RECORDS: u32 = 128;
 /// and would drop the detail/section parameters, so the read gate refuses a
 /// lower-minor archive carrying one.
 pub(crate) const FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION: u32 = 129;
+/// Resolved `%<\_ObjIdx N>%` object references on a `tables/fields.json` field
+/// object (`object_refs`, minor 130; `129` is reserved for the parallel
+/// view-detail lane and is merged by the main control): one entry per marker
+/// the importer resolved to an imported entity (a target `TABLE` for the
+/// supported cross-table `AcExpr` form). The writer emits the key only when a
+/// field carries at least one resolved reference, so a flat or nested-only
+/// field row keeps its lower minor (72/120/125). A pre-130 reader refuses the
+/// unknown key instead of dropping the references, so the read gate refuses a
+/// lower-minor archive carrying one.
+pub(crate) const FORMAT_MINOR_FIELD_OBJECT_REFS: u32 = 130;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -654,6 +664,8 @@ const _: () =
 const _: () = assert!(FORMAT_MINOR_DRAWING_VIEW_RECORDS == FORMAT_MINOR_DIMENSION_JOG_BREAK + 1);
 const _: () =
     assert!(FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION == FORMAT_MINOR_DRAWING_VIEW_RECORDS + 1);
+const _: () =
+    assert!(FORMAT_MINOR_FIELD_OBJECT_REFS == FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -699,6 +711,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Resolved field object references (`object_refs` on a
+    // `tables/fields.json` field object) are the newest tier (130): a pre-130
+    // reader refuses the unknown key, so any document carrying a resolved
+    // reference is stamped here. A field without references omits the key and
+    // keeps its lower minor. (129 is the parallel view-detail lane.)
+    if snapshot.has_field_object_refs() {
+        return FORMAT_MINOR_FIELD_OBJECT_REFS;
+    }
     // Persisted model-document detail/section view record keys are the newest
     // tier (129): a pre-129 reader refuses the unknown `kind`/`detail`/
     // `section` keys and would drop the detail/section parameters, so any

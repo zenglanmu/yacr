@@ -67,6 +67,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Resolved field object references (`object_refs` on a `tables/fields.json`
+    // field object) are the newest tier (130): a pre-130 reader refuses the unknown key and would drop the
+    // referenced-object targets. Refuse first so any lower-minor archive
+    // carrying one reports the minor-130 tier.
+    super::field_object_refs_gate::reject_field_object_refs_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // Persisted model-document detail/section view record keys are the newest
     // tier (129): a pre-129 reader refuses the unknown `kind`/`detail`/
     // `section` keys and would drop the detail/section parameters. Checked

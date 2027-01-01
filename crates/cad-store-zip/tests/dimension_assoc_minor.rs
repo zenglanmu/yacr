@@ -140,7 +140,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn an_associative_dimension_is_minor_one_hundred_twenty_four() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 129);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 130);
     let bytes = write_bytes(&dimension_snapshot(true));
     assert_eq!(
         manifest(&bytes)["format"]["minor"],

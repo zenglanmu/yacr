@@ -38,6 +38,7 @@ fn field_row(
             evaluation_option: 63,
             display: (*display).into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         })
         .collect();
     FieldRow::from_parts_at(entity, host, template.to_string(), mtext, spans)
@@ -509,6 +510,7 @@ fn updatefield_refreshes_a_nested_diesel_child_beside_its_acexpr_parent() {
         evaluation_option: 63,
         display: "old child".into(),
         children: Vec::new(),
+        object_refs: Vec::new(),
     }];
     let row = FieldRow::from_parts_at(
         id,
@@ -524,6 +526,7 @@ fn updatefield_refreshes_a_nested_diesel_child_beside_its_acexpr_parent() {
             evaluation_option: 63,
             display: "old parent".into(),
             children: nested,
+            object_refs: Vec::new(),
         }],
     )
     .expect("the nested field row is valid");

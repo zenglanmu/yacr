@@ -32,6 +32,7 @@ fn field_row(entity: EntityId, host: FieldHostKind, code: &str, display: &str) -
             evaluation_option: 63,
             display: display.into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         }],
     )
     .expect("the field row is valid")
@@ -562,6 +563,7 @@ fn a_stale_table_cell_field_row_is_reported_and_the_cell_text_kept() {
             evaluation_option: 63,
             display: "old title".into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         }],
     )
     .expect("the row is valid");

@@ -12,6 +12,33 @@ pub const MAX_FIELDS_PER_HOST: usize = 64;
 /// deeper than 8 levels (a separate evaluation bound).
 pub const MAX_FIELD_NESTING_DEPTH: usize = 16;
 
+/// The most `%<\_ObjIdx N>%` referenced objects one field may carry (and the
+/// exclusive bound on their `N` index). One FIELD object's referenced-object
+/// list is short in practice; the bound stops a corrupt archive from
+/// allocating without limit. `N` indexes the FIELD's referenced-object list,
+/// so an archive entry must also fit this range to be writable again.
+pub const MAX_FIELD_OBJECT_REFS: usize = 64;
+
+/// One `%<\_ObjIdx N>%` referenced object of one field.
+///
+/// The FIELD object keeps a list of referenced-object handles; a code marker
+/// `%<\_ObjIdx N>%` names entry `N` of that list. This row models the entries
+/// the connector resolved to imported entities (for the supported cross-table
+/// `AcExpr` form, the target `TABLE` entity): `index` is the marker's `N` and
+/// `entity` the imported entity the handle mapped to. An entry the connector
+/// could not resolve is omitted, so evaluation reports `NotEvaluated` instead
+/// of addressing a guessed table. Stored as the optional `object_refs` array
+/// of a `tables/fields.json` field object (`.ymodel` minor 130); a field
+/// without object references omits the key and keeps the older payload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldObjectRef {
+    /// The 0-based index into the FIELD's referenced-object list (the
+    /// `%<\_ObjIdx N>%` marker's `N`); entries are stored strictly increasing.
+    pub index: usize,
+    /// The imported entity the referenced-object handle resolved to.
+    pub entity: EntityId,
+}
+
 /// Where one field row lives on its host entity.
 ///
 /// The plain [`Self::Entity`] host is a `TEXT`/`MTEXT` entity's body.
@@ -57,6 +84,11 @@ pub struct FieldSpan {
     /// for every pre-125 row. The `.ymodel` minor 125 tier (§
     /// `FieldChild` below).
     pub children: Vec<FieldChild>,
+    /// The field's `%<\_ObjIdx N>%` referenced objects resolved to imported
+    /// entities, in `N` order. Empty for fields without object references (and
+    /// for every pre-130 row); the optional `object_refs` key of a field object
+    /// is the `.ymodel` minor 130 tier.
+    pub object_refs: Vec<FieldObjectRef>,
 }
 
 /// One nested child field (a field below a row's direct child).
@@ -84,6 +116,10 @@ pub struct FieldChild {
     pub display: String,
     /// This nested child's own nested children, in `%<\_FldIdx N>%` order.
     pub children: Vec<FieldChild>,
+    /// This nested child's `%<\_ObjIdx N>%` referenced objects resolved to
+    /// imported entities, in `N` order; empty for a child without object
+    /// references. Stored as the optional `object_refs` key (minor 130).
+    pub object_refs: Vec<FieldObjectRef>,
 }
 
 /// One host entity's field template and children.

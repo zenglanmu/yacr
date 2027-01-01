@@ -723,4 +723,12 @@
 /// `VIEWBASE`/`VIEWPROJ` rows keeps the minor-128 tier; a pre-129 reader
 /// refuses the unknown keys, so the read gate refuses a lower-minor archive
 /// carrying a `kind`/`detail`/`section` row as `unsupported_minor`.
-pub const FORMAT_MINOR: u32 = 129;
+/// `130` adds the optional `object_refs` array on a `tables/fields.json` field
+/// object (a direct child or a nested child): the field's `%<\_ObjIdx N>%`
+/// referenced objects resolved to imported entities (for the supported
+/// cross-table `AcExpr` form, the target `TABLE` entity ids). The writer emits
+/// the key only when the field carries at least one resolved reference, so
+/// every earlier field row keeps its exact payload and lower minor; a pre-130
+/// reader would refuse the unknown key, so the read gate refuses a lower-minor
+/// archive carrying it as `unsupported_minor`.
+pub const FORMAT_MINOR: u32 = 130;

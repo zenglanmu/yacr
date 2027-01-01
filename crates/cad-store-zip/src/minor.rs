@@ -99,6 +99,7 @@
 //! | dimension jog / break records (`jog`/`breaks` on `cad:Dimension`) | `127` | the `DIMJOGLINE` jog symbol and the `DIMBREAK` gap intervals on the dimension/extension lines |
 //! | model-document source-view records (`tables/drawing-view-records.json`) | `128` | the `VIEWBASE`/`VIEWPROJ` projection records that `VIEWUPDATE`/`VIEWPROJ` replay |
 //! | model-document detail/section view records (`kind`/`detail`/`section` on a `tables/drawing-view-records.json` row) | `129` | the `VIEWDETAIL`/`VIEWSECTION` parent, cut/region parameters and letter that `VIEWUPDATE` replays |
+//! | resolved field object references (`object_refs` on a `tables/fields.json` field object) | `130` | the `%<\_ObjIdx N>%` targets (imported entities, target `TABLE`s for cross-table `AcExpr`) |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -160,8 +161,18 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION,
+            FORMAT_MINOR_FIELD_OBJECT_REFS,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        // The merged chain is 128 (source-view records) -> 129 (view
+        // detail/section records) -> 130 (field object references).
+        assert_eq!(
+            FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION,
+            FORMAT_MINOR_DRAWING_VIEW_RECORDS + 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_FIELD_OBJECT_REFS,
+            FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION + 1
         );
         // 123 (dimension text, parallel lane) sits between 122 and 124; the
         // chain 122 -> 124 (assoc dimensions) -> 125 (nested field children)
@@ -544,9 +555,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
     FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
     FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS,
-    FORMAT_MINOR_FIELD_HOSTS, FORMAT_MINOR_FIELD_NESTED_CHILDREN, FORMAT_MINOR_FIX_CONSTRAINT,
-    FORMAT_MINOR_GEOREFERENCE, FORMAT_MINOR_GLOBAL_PARAMETERS, FORMAT_MINOR_GROUPS,
-    FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
+    FORMAT_MINOR_FIELD_HOSTS, FORMAT_MINOR_FIELD_NESTED_CHILDREN, FORMAT_MINOR_FIELD_OBJECT_REFS,
+    FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GEOREFERENCE, FORMAT_MINOR_GLOBAL_PARAMETERS,
+    FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
     FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_KEYNOTE_LIBRARY,
     FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
     FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES,

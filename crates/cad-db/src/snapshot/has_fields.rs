@@ -53,6 +53,43 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether any `tables/fields.json` field object (a direct child or a
+    /// nested child) carries resolved object references (`object_refs`,
+    /// `.ymodel` minor 130): the field's `%<\_ObjIdx N>%` targets resolved to
+    /// imported entities (for the supported cross-table `AcExpr` form, target
+    /// `TABLE` entity ids).
+    ///
+    /// The writer emits `object_refs` only when non-empty, so a field without
+    /// references keeps its older payload and lower minor. A pre-130 reader
+    /// refuses the unknown field key instead of dropping the references, so
+    /// the writer stamps 130 and the read gate refuses a lower-minor archive
+    /// carrying one.
+    pub fn has_field_object_refs(&self) -> bool {
+        fn field_has_refs(field: &serde_json::Value) -> bool {
+            let Some(object) = field.as_object() else {
+                return false;
+            };
+            if object
+                .get("object_refs")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|refs| !refs.is_empty())
+            {
+                return true;
+            }
+            object
+                .get("children")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|children| children.iter().any(field_has_refs))
+        }
+        self.tables.get(TableKind::Fields).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("fields")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|fields| fields.iter().any(field_has_refs))
+            })
+        })
+    }
+
     /// Whether both snapshots carry byte-identical textures and resources.
     ///
     /// `PartialEq` deliberately compares only keys and lengths (see above); a

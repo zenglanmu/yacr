@@ -156,24 +156,97 @@ fn host_text(database: &DrawingDatabase, entity: EntityId, host: FieldHostKind) 
     }
 }
 
-/// Build the child fields of one row from its stored metadata and cached
-/// displays (the same shape every host kind writes).
-fn children_for(row: &FieldRow) -> Vec<NewField> {
-    row.fields
+/// Resolve one field's modeled `%<\_ObjIdx N>%` object references into the
+/// FIELD's referenced-object handle list.
+///
+/// `resolve` maps an imported entity id to the handle the entity was written
+/// as. A field whose code names objects but carries no modeled reference keeps
+/// the R57 refusal (`export.field_referenced_objects_not_modeled`); a partial
+/// or non-contiguous reference list (`export.field_object_ref_gap`), a marker
+/// with no entry (`export.field_object_ref_missing`) and a target entity that
+/// was not written (`export.field_object_ref_not_written`) are refused by
+/// name instead of writing a wrong handle list.
+fn object_list_for(
+    refs: &[cad_domain::FieldObjectRef],
+    code: &str,
+    resolve: &dyn Fn(EntityId) -> Option<Handle>,
+) -> Result<Vec<Handle>, TreeProblem> {
+    let mentions_objects = code.contains("%<\\_ObjIdx");
+    let markers = crate::field_eval::object_index_markers(code);
+    if refs.is_empty() {
+        if !mentions_objects {
+            return Ok(Vec::new());
+        }
+        return Err(TreeProblem {
+            code: "export.field_referenced_objects_not_modeled",
+            message: "a child code references objects through %<\\_ObjIdx N>%, and this field \
+                      row stores no resolved object references; the host text is written as \
+                      static text"
+                .into(),
+        });
+    }
+    if refs
         .iter()
-        .map(|field| {
-            let mut value = CellValue::text(&field.display);
-            value.flags = 4;
-            value.format = field.format.clone();
-            NewField {
-                evaluator: field.evaluator.clone(),
-                code: field.code.clone(),
-                objects: Vec::new(),
-                value,
-                evaluation_option: field.evaluation_option,
-            }
-        })
-        .collect()
+        .enumerate()
+        .any(|(position, reference)| reference.index != position)
+    {
+        return Err(TreeProblem {
+            code: "export.field_object_ref_gap",
+            message: "the stored object references do not cover indices 0..n in order, so the \
+                      FIELD's referenced-object handle list cannot be rebuilt; the host text is \
+                      written as static text"
+                .into(),
+        });
+    }
+    if markers.iter().any(|marker| *marker >= refs.len()) {
+        return Err(TreeProblem {
+            code: "export.field_object_ref_missing",
+            message: format!(
+                "a child code names %<\\_ObjIdx N>% outside the {} stored object reference(s); \
+                 the host text is written as static text",
+                refs.len()
+            ),
+        });
+    }
+    let mut handles = Vec::with_capacity(refs.len());
+    for reference in refs {
+        let Some(handle) = resolve(reference.entity) else {
+            return Err(TreeProblem {
+                code: "export.field_object_ref_not_written",
+                message: format!(
+                    "the object reference target entity {} was not written to the export \
+                     document; the host text is written as static text",
+                    reference.entity.0
+                ),
+            });
+        };
+        handles.push(handle);
+    }
+    Ok(handles)
+}
+
+/// Build the child fields of one row from its stored metadata and cached
+/// displays (the same shape every host kind writes), including each field's
+/// referenced-object handle list.
+fn children_for(
+    row: &FieldRow,
+    resolve: &dyn Fn(EntityId) -> Option<Handle>,
+) -> Result<Vec<NewField>, TreeProblem> {
+    let mut children = Vec::with_capacity(row.fields.len());
+    for field in &row.fields {
+        let objects = object_list_for(&field.object_refs, &field.code, resolve)?;
+        let mut value = CellValue::text(&field.display);
+        value.flags = 4;
+        value.format = field.format.clone();
+        children.push(NewField {
+            evaluator: field.evaluator.clone(),
+            code: field.code.clone(),
+            objects,
+            value,
+            evaluation_option: field.evaluation_option,
+        });
+    }
+    Ok(children)
 }
 
 /// Attach a field container to one concrete `ATTRIB` of a written `INSERT`.
@@ -342,7 +415,10 @@ fn nested_cap_problem(
 /// a `_text` container below the host row, a referenced-object operand, a
 /// nested operand reference with no modeled child, or inline operands on a
 /// direct child that also models nested children.
-fn field_tree_problem(row: &FieldRow) -> Option<TreeProblem> {
+fn field_tree_problem(
+    row: &FieldRow,
+    resolve: &dyn Fn(EntityId) -> Option<Handle>,
+) -> Option<TreeProblem> {
     for field in &row.fields {
         // A flat direct child keeps the flat path's behaviour (acadrust may
         // split inline operands there); only a child with modeled nested
@@ -363,14 +439,26 @@ fn field_tree_problem(row: &FieldRow) -> Option<TreeProblem> {
                 ),
             });
         }
-        if let Some(problem) = entry_problem(&field.evaluator, &field.code, &field.children) {
+        if let Some(problem) = entry_problem(
+            &field.evaluator,
+            &field.code,
+            &field.children,
+            &field.object_refs,
+            resolve,
+        ) {
             return Some(problem);
         }
     }
     None
 }
 
-fn entry_problem(evaluator: &str, code: &str, children: &[FieldChild]) -> Option<TreeProblem> {
+fn entry_problem(
+    evaluator: &str,
+    code: &str,
+    children: &[FieldChild],
+    object_refs: &[cad_domain::FieldObjectRef],
+    resolve: &dyn Fn(EntityId) -> Option<Handle>,
+) -> Option<TreeProblem> {
     if evaluator == "_text" {
         return Some(TreeProblem {
             code: "export.field_nested_container_not_modeled",
@@ -380,14 +468,8 @@ fn entry_problem(evaluator: &str, code: &str, children: &[FieldChild]) -> Option
                 .into(),
         });
     }
-    if code.contains("%<\\_ObjIdx") {
-        return Some(TreeProblem {
-            code: "export.field_referenced_objects_not_modeled",
-            message: "a child code references objects through %<\\_ObjIdx N>%, and this model \
-                      stores no referenced object handles; the host text is written as static \
-                      text"
-                .into(),
-        });
+    if let Err(problem) = object_list_for(object_refs, code, resolve) {
+        return Some(problem);
     }
     if let Some(marker) = unresolved_operand_marker(code, children.len()) {
         return Some(TreeProblem {
@@ -400,7 +482,13 @@ fn entry_problem(evaluator: &str, code: &str, children: &[FieldChild]) -> Option
         });
     }
     for child in children {
-        if let Some(problem) = entry_problem(&child.evaluator, &child.code, &child.children) {
+        if let Some(problem) = entry_problem(
+            &child.evaluator,
+            &child.code,
+            &child.children,
+            &child.object_refs,
+            resolve,
+        ) {
             return Some(problem);
         }
     }
@@ -458,14 +546,21 @@ fn nested_value(display: &str, format: &str) -> CellValue {
 /// row; the state/status fields follow the values acadrust writes for an
 /// evaluated child FIELD. Evaluator-specific auxiliary child values are left
 /// empty (see the module docs).
-fn nested_field_object(child: &FieldChild, handle: Handle, owner: Handle) -> StoredField {
-    StoredField {
+fn nested_field_object(
+    child: &FieldChild,
+    handle: Handle,
+    owner: Handle,
+    resolve: &dyn Fn(EntityId) -> Option<Handle>,
+) -> Result<StoredField, TreeProblem> {
+    let referenced_objects = object_list_for(&child.object_refs, &child.code, resolve)?;
+    Ok(StoredField {
         handle,
         owner,
         evaluator_id: child.evaluator.clone(),
         code: child.code.clone(),
         format: child.format.clone(),
         evaluation_option: child.evaluation_option,
+        referenced_objects,
         state: 59,
         evaluation_status: 2,
         evaluation_error_code: 0,
@@ -473,7 +568,7 @@ fn nested_field_object(child: &FieldChild, handle: Handle, owner: Handle) -> Sto
         value_string: child.display.clone(),
         value_string_length: child.display.encode_utf16().count() as i32,
         ..StoredField::default()
-    }
+    })
 }
 
 /// Build a FIELD object for every nested entry below `children` (recursively)
@@ -486,19 +581,20 @@ fn build_nested_objects(
     children: &[FieldChild],
     owner: Handle,
     all: &mut Vec<StoredField>,
-) -> Vec<Handle> {
+    resolve: &dyn Fn(EntityId) -> Option<Handle>,
+) -> Result<Vec<Handle>, TreeProblem> {
     let mut handles = Vec::with_capacity(children.len());
     for child in children {
         let handle = doc.allocate_handle();
         handles.push(handle);
         let index = all.len();
-        all.push(nested_field_object(child, handle, owner));
+        all.push(nested_field_object(child, handle, owner, resolve)?);
         if !child.children.is_empty() {
-            let nested = build_nested_objects(doc, &child.children, handle, all);
+            let nested = build_nested_objects(doc, &child.children, handle, all, resolve)?;
             all[index].child_fields = nested;
         }
     }
-    handles
+    Ok(handles)
 }
 
 /// Attach the modeled nested child tree below every direct child that carries
@@ -507,22 +603,27 @@ fn build_nested_objects(
 /// container's FIELD object does not list exactly one child per direct field or
 /// a direct child with nested children is not a FIELD object; the caller then
 /// removes the container so the host keeps its static text.
-fn write_nested_children(doc: &mut CadDocument, container: Handle, fields: &[FieldSpan]) -> bool {
+fn write_nested_children(
+    doc: &mut CadDocument,
+    container: Handle,
+    fields: &[FieldSpan],
+    resolve: &dyn Fn(EntityId) -> Option<Handle>,
+) -> Result<bool, TreeProblem> {
     if fields.iter().all(|field| field.children.is_empty()) {
-        return true;
+        return Ok(true);
     }
     let direct: Vec<Handle> = match doc.objects.get(&container) {
         Some(ObjectType::Field(stored)) => stored.child_fields.clone(),
-        _ => return false,
+        _ => return Ok(false),
     };
     if direct.len() != fields.len() {
-        return false;
+        return Ok(false);
     }
     for (handle, field) in direct.iter().zip(fields) {
         if !field.children.is_empty()
             && !matches!(doc.objects.get(handle), Some(ObjectType::Field(_)))
         {
-            return false;
+            return Ok(false);
         }
     }
     let mut all: Vec<StoredField> = Vec::new();
@@ -531,7 +632,7 @@ fn write_nested_children(doc: &mut CadDocument, container: Handle, fields: &[Fie
         if field.children.is_empty() {
             continue;
         }
-        let nested = build_nested_objects(doc, &field.children, *handle, &mut all);
+        let nested = build_nested_objects(doc, &field.children, *handle, &mut all, resolve)?;
         parent_children.push((*handle, nested));
     }
     for (parent, children) in parent_children {
@@ -540,7 +641,7 @@ fn write_nested_children(doc: &mut CadDocument, container: Handle, fields: &[Fie
         }
     }
     doc.register_fields(all);
-    true
+    Ok(true)
 }
 
 /// Remove a field container whose nested tree could not be written, so the
@@ -592,6 +693,14 @@ pub(crate) fn write_fields(
     }
     let mut written = 0usize;
     let mut nested_written = 0usize;
+    // An object-reference target resolves to the handle its entity was
+    // written as: a model-space record or a written block member.
+    let resolve = |entity: EntityId| {
+        handles
+            .get(&entity)
+            .or_else(|| block_members.get(&entity))
+            .copied()
+    };
     for ((entity_id, host), row) in &rows {
         let entity_id = *entity_id;
         let host = *host;
@@ -673,11 +782,17 @@ pub(crate) fn write_fields(
             );
             continue;
         };
-        if let Some(problem) = field_tree_problem(&reconciled) {
+        if let Some(problem) = field_tree_problem(&reconciled, &resolve) {
             drop_field(report, problem.code, entity_id, host, problem.message);
             continue;
         }
-        let children = children_for(&reconciled);
+        let children = match children_for(&reconciled, &resolve) {
+            Ok(children) => children,
+            Err(problem) => {
+                drop_field(report, problem.code, entity_id, host, problem.message);
+                continue;
+            }
+        };
         let attached = match host {
             FieldHostKind::Entity | FieldHostKind::AttributeDefinition => {
                 doc.set_text_field(handle, &reconciled.template, children)
@@ -702,18 +817,27 @@ pub(crate) fn write_fields(
             );
             continue;
         };
-        if !write_nested_children(doc, container, &reconciled.fields) {
-            remove_attached_field(doc, host, handle);
-            drop_field(
-                report,
-                "export.field_nested_attach_failed",
-                entity_id,
-                host,
-                "the written host FIELD object does not carry the child list the row describes \
-                 (acadrust built a different tree); the host text is written as static text"
-                    .into(),
-            );
-            continue;
+        match write_nested_children(doc, container, &reconciled.fields, &resolve) {
+            Ok(true) => {}
+            Ok(false) => {
+                remove_attached_field(doc, host, handle);
+                drop_field(
+                    report,
+                    "export.field_nested_attach_failed",
+                    entity_id,
+                    host,
+                    "the written host FIELD object does not carry the child list the row \
+                     describes (acadrust built a different tree); the host text is written as \
+                     static text"
+                        .into(),
+                );
+                continue;
+            }
+            Err(problem) => {
+                remove_attached_field(doc, host, handle);
+                drop_field(report, problem.code, entity_id, host, problem.message);
+                continue;
+            }
         }
         nested_written += reconciled
             .fields
