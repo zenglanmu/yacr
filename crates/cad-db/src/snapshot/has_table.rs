@@ -681,6 +681,26 @@ impl DocumentSnapshot {
                     .is_some_and(|parameters| !parameters.is_empty())
             })
     }
+
+    /// Whether any element row carries the minor-132 retained construct-line
+    /// record (`construct` on a `cad:Element` payload).
+    ///
+    /// The writer emits the key only for an `AcDbXline` / `AcDbRay` element
+    /// that has retained base/direction semantics, so a present non-null object
+    /// is the evidence of the tier. A pre-132 reader refuses the unknown element
+    /// key rather than silently dropping the record and downgrading the next
+    /// export to a finite LINE.
+    pub fn has_construct_line(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| {
+                element
+                    .payload
+                    .get("construct")
+                    .is_some_and(|construct| !construct.is_null())
+            })
+    }
 }
 
 /// Whether a `TableBorder` JSON object carries the minor-115 `linetype` key.

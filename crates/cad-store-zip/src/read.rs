@@ -279,6 +279,7 @@ mod tests {
     }
 }
 mod color_scheme_gate;
+mod construct_line_gate;
 mod current_plot_style_gate;
 mod design_options_gate;
 mod dimension_arc_jog_gate;

@@ -135,6 +135,9 @@ fn field_kind_spelling(kind: FieldKind) -> String {
         // Minor 122: the per-INSERT read-only dynamic-block parameter list;
         // the nested descriptor codec is `cad-db`'s.
         FieldKind::DynamicBlockParameters => "dynamic_block_parameters",
+        // Minor 132: the retained XLINE/RAY construct-line record; the nested
+        // codec is `cad-db`'s element-row codec.
+        FieldKind::ConstructLine => "construct_line",
         // ADR-0055: the attribute value shapes are owned by `cad-domain`'s
         // payload codec; these are their registry spellings.
         FieldKind::AttributeFlags => "attribute_flags",

@@ -93,6 +93,19 @@ pub struct DrawingDatabase {
     /// Values never drive geometry, selection or actions; the database exposes
     /// no setter for these properties beyond the import/load builder.
     pub(crate) entity_dynamic_parameters: BTreeMap<EntityId, Vec<DynamicBlockParameter>>,
+    /// Retained true semantics of an `XLINE` / `RAY` entity, keyed by entity id.
+    ///
+    /// The entity row's geometry is still the finite clipped
+    /// [`cad_domain::SemanticGeometry::Line`] that display/pick/measure read;
+    /// this side record keeps the source `base` point, unit `direction` and the
+    /// `ray` flag so `.ymodel` (minor 132) and DXF/DWG round-trips no longer
+    /// lose the infinite-line definition. Absent entries mean "no construct
+    /// record" (ordinary entities, old archives, and constructs created before
+    /// this format tier); such a row exports as a finite `LINE` with a named
+    /// diagnostic. Kept beside [`Self::entities`] so [`DbEntity`] stays the
+    /// geometry row and adding the record never ripples through entity
+    /// literals.
+    pub(crate) entity_construct_lines: BTreeMap<EntityId, ConstructLine>,
     /// Entities the **source file itself** baked as hidden
     /// (`EntityCommon::invisible`), across top-level model/paper space entities
     /// **and** block members.

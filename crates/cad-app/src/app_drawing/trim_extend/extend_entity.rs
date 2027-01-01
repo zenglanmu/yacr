@@ -232,6 +232,55 @@ impl Application {
                 display: None,
                 style,
                 type_key: Some(type_key),
+                construct: None,
+                label,
+            },
+        )
+    }
+
+    /// [`Self::commit_new_entity_typed`] that also stores a retained construct
+    /// record (`XLINE` / `RAY` base point, unit direction, ray flag) beside the
+    /// new entity row in the same transaction / undo step.
+    ///
+    /// The geometry still elevates by the session `ELEV` token exactly like
+    /// every other created entity; the construct record's base point is moved
+    /// by the same elevation so the retained definition stays on the stored
+    /// display segment. The direction is unchanged by an elevation.
+    pub(crate) fn commit_new_entity_typed_with_construct(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+        geometry: SemanticGeometry,
+        type_key: &str,
+        construct: cad_domain::ConstructLine,
+        label: &str,
+    ) -> CadResult<CommandOutcome> {
+        let elevation = session.drafting_extras.elev();
+        let geometry = Self::elevate_new_geometry(geometry, elevation)?;
+        let style = self.current_create_style(session, command)?;
+        let construct = if elevation == 0.0 {
+            construct
+        } else {
+            cad_domain::ConstructLine::from_base_direction(
+                Point3 {
+                    x: construct.base.x,
+                    y: construct.base.y,
+                    z: construct.base.z + elevation,
+                },
+                construct.direction,
+                construct.ray,
+            )?
+        };
+        self.insert_new_entities(
+            command,
+            vec![geometry],
+            NewEntityInsert {
+                layer: session.active_layer,
+                space: SpaceId::Model,
+                display: None,
+                style,
+                type_key: Some(type_key),
+                construct: Some(construct),
                 label,
             },
         )
@@ -302,6 +351,7 @@ impl Application {
                 display,
                 style: None,
                 type_key,
+                construct: None,
                 label,
             },
         )
@@ -377,6 +427,7 @@ impl Application {
                 display,
                 style,
                 type_key: None,
+                construct: None,
                 label,
             },
         )

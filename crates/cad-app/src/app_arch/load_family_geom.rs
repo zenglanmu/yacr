@@ -368,6 +368,8 @@ impl Application {
             let state = EntityDisplayState {
                 attributes,
                 visibility: Default::default(),
+
+                construct_line: None,
             };
             members.push((new_entity.draw_order, new_id));
             entity_changes.push((new_id, Some(new_entity.clone())));
@@ -443,6 +445,8 @@ impl Application {
         let placement_state = EntityDisplayState {
             attributes: Default::default(),
             visibility: Default::default(),
+
+            construct_line: None,
         };
         entity_changes.push((placement_id, Some(placement_entity.clone())));
         display_changes.push((placement_id, Some(placement_state.clone())));

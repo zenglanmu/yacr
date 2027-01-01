@@ -105,9 +105,13 @@ impl Application {
             .map(|m| m.saturating_add(1))
             .unwrap_or(0);
         let mut copies: Vec<(EntityId, DbEntity)> = Vec::with_capacity(sources.len());
+        let mut constructs: Vec<(EntityId, cad_domain::ConstructLine)> = Vec::new();
         for (index, source) in sources.iter().enumerate() {
             let new_id = drawing.allocate_entity_id();
             let geometry = transform_geometry(&source.geometry, &translation)?;
+            if let Some(construct) = drawing.entity_construct_line(source.id) {
+                constructs.push((new_id, construct.transformed(&translation)?));
+            }
             let copy = DbEntity {
                 object: cad_db::DbObject {
                     id: ObjectId(new_id.0),
@@ -129,6 +133,13 @@ impl Application {
             let mut staged = drawing.begin_drawing_transaction("copy entities", transaction)?;
             for (_, copy) in &copies {
                 staged.insert_entity(copy.clone())?;
+            }
+            for (id, construct) in &constructs {
+                let state = cad_db::EntityDisplayState {
+                    construct_line: Some(construct.clone()),
+                    ..Default::default()
+                };
+                staged.update_entity_display_state(*id, &state)?;
             }
             staged.commit()?
         };
@@ -223,6 +234,7 @@ impl Application {
             .map(|order| order.saturating_add(1))
             .unwrap_or(0);
         let mut copies: Vec<(EntityId, DbEntity)> = Vec::new();
+        let mut constructs: Vec<(EntityId, cad_domain::ConstructLine)> = Vec::new();
         for index in 1..=*count {
             let factor = if *mode == 1 {
                 index as f64 / *count as f64
@@ -243,6 +255,9 @@ impl Application {
                         ))
                     })?;
                 let new_id = drawing.allocate_entity_id();
+                if let Some(construct) = drawing.entity_construct_line(source.id) {
+                    constructs.push((new_id, construct.transformed(&translation)?));
+                }
                 let copy = DbEntity {
                     object: cad_db::DbObject {
                         id: ObjectId(new_id.0),
@@ -264,6 +279,13 @@ impl Application {
             let mut staged = drawing.begin_drawing_transaction("move array", transaction)?;
             for (_, copy) in &copies {
                 staged.insert_entity(copy.clone())?;
+            }
+            for (id, construct) in &constructs {
+                let state = cad_db::EntityDisplayState {
+                    construct_line: Some(construct.clone()),
+                    ..Default::default()
+                };
+                staged.update_entity_display_state(*id, &state)?;
             }
             staged.commit()?
         };

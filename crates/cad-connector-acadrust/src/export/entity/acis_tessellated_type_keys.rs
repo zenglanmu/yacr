@@ -32,28 +32,33 @@ pub(crate) struct EntityContext<'a> {
 /// Type keys whose source entity is an infinite construct line.
 ///
 /// The importer stores both as a finite [`SemanticGeometry::Line`] clipped to
-/// the drawing extents (`support::XLINE_SEGMENT_REASON`), so they reach the
-/// `Line` export arm with their original class name intact.
+/// the drawing extents (`support::XLINE_SEGMENT_REASON`) **and** retains the
+/// true base point, unit direction and ray flag as a construct record beside
+/// the element. Export writes a real `XLINE` / `RAY` when that record is
+/// present; only an element without a record falls back to this list's
+/// `export.*_not_written` LINE conversion.
 pub(crate) const FINITE_CONSTRUCT_LINE_TYPE_KEYS: [&str; 2] = ["AcDbXline", "AcDbRay"];
-/// Outcome for a `Line` whose stored source type key is a construct line.
+/// Explicit diagnostic code for a construct-line type key written as `LINE`.
 ///
-/// Writing an XLINE/RAY as a DXF `LINE` is a real approximation: the entity type
-/// changes and the line is no longer infinite, so the round-trip is reported as
-/// `Converted` with a named reason rather than `Exact`. The written DXF stays a
-/// faithful `LINE` of the clipped segment — no fake XLINE payload is emitted.
-/// Deliberately limited to these two classes: no other source entity is expected
-/// to reach the `Line` arm through a class name that lies about the geometry.
-pub(crate) fn finite_construct_line_outcome(type_key: &str) -> MappingOutcome {
-    if !FINITE_CONSTRUCT_LINE_TYPE_KEYS
+/// A stored `AcDbXline` / `AcDbRay` element that has **no** retained construct
+/// record (an old archive, or a copy path that did not carry the record) can
+/// only be written as the finite `LINE` of its display geometry: the entity
+/// type changes and the line is no longer infinite. The export reports that
+/// under the stable code `export.xline_not_written` / `export.ray_not_written`
+/// instead of silently emitting a LINE. Deliberately limited to these two
+/// classes: no other source entity reaches the `Line` arm through a class name
+/// that lies about the geometry.
+pub(crate) fn construct_line_not_written_code(type_key: &str) -> Option<&'static str> {
+    FINITE_CONSTRUCT_LINE_TYPE_KEYS
         .iter()
-        .any(|key| key.eq_ignore_ascii_case(type_key))
-    {
-        return MappingOutcome::Exact;
-    }
-    MappingOutcome::Converted(vec![format!(
-        "{type_key} was imported as a finite LINE clipped to the drawing extents; \
-         the DXF entity type changes and the line is no longer infinite"
-    )])
+        .find(|key| key.eq_ignore_ascii_case(type_key))
+        .map(|key| {
+            if key.eq_ignore_ascii_case("AcDbRay") {
+                "export.ray_not_written"
+            } else {
+                "export.xline_not_written"
+            }
+        })
 }
 /// Map one model-space entity's geometry, expanding INSERTs and flattening
 /// compounds. `transform` is the accumulated block placement (identity at the
@@ -365,7 +370,7 @@ pub(crate) fn emit_inner(
                     }
                 }
             };
-            emit_leaf(doc, entity, placed, ctx, acc)
+            emit_leaf(doc, entity, placed, transform, ctx, acc)
         }
     }
 }

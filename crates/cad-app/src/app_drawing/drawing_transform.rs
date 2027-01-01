@@ -182,9 +182,13 @@ impl Application {
             .map(|m| m.saturating_add(1))
             .unwrap_or(0);
         let mut copies: Vec<(EntityId, DbEntity)> = Vec::with_capacity(sources.len());
+        let mut constructs: Vec<(EntityId, cad_domain::ConstructLine)> = Vec::new();
         for (index, source) in sources.iter().enumerate() {
             let new_id = drawing.allocate_entity_id();
             let geometry = mirror_geometry_with_options(&source.geometry, transform, mirrortext)?;
+            if let Some(construct) = drawing.entity_construct_line(source.id) {
+                constructs.push((new_id, construct.transformed(transform)?));
+            }
             let copy = DbEntity {
                 object: cad_db::DbObject {
                     id: ObjectId(new_id.0),
@@ -215,6 +219,13 @@ impl Application {
             let mut staged = drawing.begin_drawing_transaction("mirror entities", transaction)?;
             for (_, copy) in &copies {
                 staged.insert_entity(copy.clone())?;
+            }
+            for (id, construct) in &constructs {
+                let state = cad_db::EntityDisplayState {
+                    construct_line: Some(construct.clone()),
+                    ..Default::default()
+                };
+                staged.update_entity_display_state(*id, &state)?;
             }
             for (source, _) in &erased {
                 staged.delete_entity(source.id)?;

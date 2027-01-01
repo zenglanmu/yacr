@@ -26,6 +26,11 @@ pub(crate) struct NewEntityInsert<'a> {
     pub(super) style: Option<cad_db::EntityDisplayState>,
     /// The stored `type_key` override; `None` = [`class_name`].
     pub(super) type_key: Option<&'a str>,
+    /// The retained `XLINE` / `RAY` construct-line record (`base`, unit
+    /// direction, ray flag) written beside the new entity row. `None` for every
+    /// ordinary creation; `Some` only for the single-entity construct-line
+    /// create path.
+    pub(super) construct: Option<cad_domain::ConstructLine>,
     /// The transaction / undo label (also used in refusal messages).
     pub(super) label: &'a str,
 }

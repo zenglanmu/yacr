@@ -363,6 +363,8 @@ pub(crate) fn model_bounds_cache_invalidates_on_display_state_restore() {
             blocks: vec![BlockId(0)],
             visibility: Vec::new(),
         },
+
+        construct_line: None,
     };
     let mut tx = db
         .begin_drawing_transaction("restore display", TransactionId(1))

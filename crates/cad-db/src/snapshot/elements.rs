@@ -40,8 +40,8 @@ use cad_domain::ymodel::descriptor::CAD_ELEMENT;
 use cad_domain::ymodel::id::{IdKind, PersistentId, PersistentIdOf};
 use cad_domain::ymodel::{json, payload};
 use cad_domain::{
-    BlockClip, BlockId, EntityId, GeometrySource, LayerId, LayoutId, ObjectId, Point3, Revision,
-    SpaceId,
+    BlockClip, BlockId, ConstructLine, EntityId, GeometrySource, LayerId, LayoutId, ObjectId,
+    Point3, Revision, SpaceId,
 };
 use serde_json::{Map, Number, Value};
 

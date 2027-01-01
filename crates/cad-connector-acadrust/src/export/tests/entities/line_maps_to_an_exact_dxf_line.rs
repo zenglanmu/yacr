@@ -293,12 +293,16 @@ pub(crate) fn export_one_as(type_key: &str, geometry: SemanticGeometry) -> (Vec<
     export_db(&builder.finish().unwrap())
 }
 #[test]
-pub(crate) fn a_construct_line_class_name_export_records_a_named_approximation_and_stays_a_line() {
-    // The importer stores an infinite XLINE/RAY as a finite `Line` clipped to
-    // the drawing extents while keeping the source class name. Writing that as
-    // a DXF LINE is a real approximation (the entity type changes and the line
-    // is no longer infinite), so it must never be reported `Exact`.
-    for type_key in ["AcDbXline", "AcDbRay"] {
+pub(crate) fn a_construct_line_without_a_construct_record_stays_a_line_and_names_the_loss() {
+    // An old archive (or a copy path that did not carry the record) stores an
+    // infinite XLINE/RAY as a finite `Line` clipped to the drawing extents while
+    // keeping the source class name. Writing that as a DXF LINE is a real
+    // approximation, so it must never be reported `Exact`; the stable code names
+    // the missing construct type.
+    for (type_key, code) in [
+        ("AcDbXline", "export.xline_not_written"),
+        ("AcDbRay", "export.ray_not_written"),
+    ] {
         let (bytes, report) = export_one_as(
             type_key,
             SemanticGeometry::Line {
@@ -319,11 +323,16 @@ pub(crate) fn a_construct_line_class_name_export_records_a_named_approximation_a
         let entry = report
             .entries
             .iter()
-            .find(|e| e.code == "export.converted.line")
-            .unwrap_or_else(|| panic!("{type_key} must record a conversion"));
+            .find(|e| e.code == code)
+            .unwrap_or_else(|| {
+                panic!(
+                    "{type_key} must record the named {code} conversion: {:?}",
+                    report.entries
+                )
+            });
         assert!(entry.message.contains(type_key), "{}", entry.message);
         assert!(
-            entry.message.contains("no longer infinite"),
+            entry.message.contains("no retained construct record"),
             "{}",
             entry.message
         );
@@ -332,6 +341,106 @@ pub(crate) fn a_construct_line_class_name_export_records_a_named_approximation_a
             Completeness::Partial(vec![entry.message.clone()]),
             "{type_key}"
         );
+    }
+}
+
+/// A database with one `AcDbXline`/`AcDbRay` element whose display row is the
+/// finite segment and whose retained construct record is `record`.
+fn db_with_construct(type_key: &str, record: ConstructLine) -> DrawingDatabase {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_style(Style {
+            id: StyleId(0),
+            name: "Standard".into(),
+            resource_keys: Vec::new(),
+        })
+        .unwrap();
+    builder
+        .insert_entity(DbEntity {
+            object: DbObject {
+                id: ObjectId(1),
+                type_key: type_key.into(),
+                revision: Revision(0),
+                source_handle: None,
+            },
+            id: EntityId(1),
+            layer: LayerId(0),
+            space: SpaceId::Model,
+            geometry: SemanticGeometry::Line {
+                start: p(-10.0, 0.0, 0.0),
+                end: p(10.0, 0.0, 0.0),
+            },
+            draw_order: 0,
+        })
+        .unwrap();
+    builder
+        .set_entity_construct_line(EntityId(1), record)
+        .unwrap();
+    builder.finish().unwrap()
+}
+
+/// Read exported bytes back with the reader for the target container.
+fn read_exported(bytes: &[u8], format: ExportFormat) -> CadDocument {
+    match format {
+        ExportFormat::DxfText => DxfReader::from_reader(Cursor::new(bytes.to_vec()))
+            .expect("the written DXF parses")
+            .read()
+            .expect("the written DXF reads"),
+        ExportFormat::Dwg => DwgReader::from_stream(Cursor::new(bytes.to_vec()))
+            .read()
+            .expect("acadrust reads back its own DWG output"),
+    }
+}
+
+#[test]
+pub(crate) fn a_construct_record_writes_a_real_xline_and_ray_in_dxf_and_dwg() {
+    let cases = [
+        (
+            "AcDbXline",
+            ConstructLine::from_base_direction(p(1.0, 2.0, 3.0), p(1.0, 1.0, 0.0), false).unwrap(),
+        ),
+        (
+            "AcDbRay",
+            ConstructLine::from_base_direction(p(3.0, 4.0, 0.0), p(0.0, 1.0, 0.0), true).unwrap(),
+        ),
+    ];
+    for (type_key, record) in cases {
+        for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+            let db = db_with_construct(type_key, record.clone());
+            let (bytes, report) = export_db_format(&db, format);
+            assert_eq!(report.counts.exact, 1, "{type_key} {format:?}");
+            assert_eq!(report.counts.converted, 0, "{type_key} {format:?}");
+            assert_eq!(report.counts.dropped, 0, "{type_key} {format:?}");
+            assert_eq!(
+                report.completeness,
+                Completeness::Complete,
+                "{type_key} {format:?}"
+            );
+            let document = read_exported(&bytes, format);
+            let entities: Vec<&EntityType> = document.model_space_entities().collect();
+            assert_eq!(entities.len(), 1, "{type_key} {format:?}");
+            match (&entities[0], record.ray) {
+                (EntityType::XLine(xline), false) => {
+                    assert_eq!(xline.base_point, Vector3::new(1.0, 2.0, 3.0));
+                    let unit = 1.0f64 / 2.0f64.sqrt();
+                    assert!((xline.direction.x - unit).abs() < 1e-12);
+                    assert!((xline.direction.y - unit).abs() < 1e-12);
+                    assert_eq!(xline.direction.z, 0.0);
+                }
+                (EntityType::Ray(ray), true) => {
+                    assert_eq!(ray.base_point, Vector3::new(3.0, 4.0, 0.0));
+                    assert_eq!(ray.direction, Vector3::new(0.0, 1.0, 0.0));
+                }
+                (other, _) => panic!("expected the construct entity, got {other:?} ({format:?})"),
+            }
+        }
     }
 }
 #[test]
@@ -405,4 +514,62 @@ pub(crate) fn an_acdbmtext_without_a_paragraph_mark_is_still_mtext() {
     // mapping is faithful to the database (`wrap_width: None` is written as the
     // DXF "no width limit" 0.0, never a fabricated value).
     assert_eq!(report.counts.exact, 1);
+}
+
+#[test]
+pub(crate) fn an_imported_construct_line_round_trips_as_xline_and_ray() {
+    let dxf = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n\
+0\nSECTION\n2\nENTITIES\n\
+0\nXLINE\n5\n11\n8\n0\n10\n0\n20\n0\n30\n0\n11\n1\n21\n0\n31\n0\n\
+0\nRAY\n5\n12\n8\n0\n10\n0\n20\n5\n30\n0\n11\n0\n21\n1\n31\n0\n\
+0\nENDSEC\n0\nEOF\n";
+    let db = import_bytes(dxf.as_bytes());
+    for (type_key, expected_ray, base, direction) in [
+        ("AcDbXline", false, p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0)),
+        ("AcDbRay", true, p(0.0, 5.0, 0.0), p(0.0, 1.0, 0.0)),
+    ] {
+        let stored = db
+            .entities()
+            .find(|entity| entity.object.type_key == type_key)
+            .unwrap_or_else(|| panic!("{type_key} was not imported"));
+        let record = db
+            .entity_construct_line(stored.id)
+            .unwrap_or_else(|| panic!("{type_key} has no retained construct record"));
+        assert_eq!(record.ray, expected_ray, "{type_key}");
+        assert_eq!(record.base, base, "{type_key}");
+        assert_eq!(record.direction, direction, "{type_key}");
+    }
+
+    for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+        let (bytes, report) = export_db_format(&db, format);
+        assert_eq!(report.counts.exact, 2, "{format:?}: {:?}", report.entries);
+        assert_eq!(
+            report.counts.converted, 0,
+            "{format:?}: {:?}",
+            report.entries
+        );
+        assert_eq!(report.counts.dropped, 0, "{format:?}: {:?}", report.entries);
+        let document = read_exported(&bytes, format);
+        let mut saw_xline = false;
+        let mut saw_ray = false;
+        for entity in document.model_space_entities() {
+            match entity {
+                EntityType::XLine(xline) => {
+                    saw_xline = true;
+                    assert_eq!(xline.base_point, Vector3::new(0.0, 0.0, 0.0));
+                    assert_eq!(xline.direction, Vector3::new(1.0, 0.0, 0.0));
+                }
+                EntityType::Ray(ray) => {
+                    saw_ray = true;
+                    assert_eq!(ray.base_point, Vector3::new(0.0, 5.0, 0.0));
+                    assert_eq!(ray.direction, Vector3::new(0.0, 1.0, 0.0));
+                }
+                other => panic!("unexpected entity {other:?} in {format:?}"),
+            }
+        }
+        assert!(
+            saw_xline && saw_ray,
+            "{format:?}: xline={saw_xline} ray={saw_ray}"
+        );
+    }
 }

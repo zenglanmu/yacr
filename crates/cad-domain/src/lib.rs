@@ -17,6 +17,9 @@ pub mod attribute;
 mod block_clip;
 pub mod body;
 pub mod brep;
+/// Retained true semantics (`base`, unit `direction`, `ray` vs `xline`) of an
+/// `XLINE` / `RAY` entity whose stored display geometry is a finite segment.
+pub mod construct_line;
 mod dimension;
 mod dimension_synthesis;
 pub mod display;
@@ -57,6 +60,7 @@ pub use attribute::{
 pub use block_clip::{validate_clip_depth, BlockClip, ClipDepthError};
 pub use body::{Body3d, BodyDisplay, BodyExact, BodyKind};
 pub use brep::{BrepCurve, BrepData, BrepFace, BrepLoop, BrepPlacement, BrepShell, BrepSurface};
+pub use construct_line::ConstructLine;
 pub use hatch_entity::*;
 pub use multileader::*;
 pub use multileader_angle::*;

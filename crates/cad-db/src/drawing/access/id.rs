@@ -89,7 +89,19 @@ impl DrawingDatabase {
         EntityDisplayState {
             attributes: self.entity_render_attributes(id),
             visibility: self.entity_visibility_membership(id),
+            construct_line: self.entity_construct_lines.get(&id).cloned(),
         }
+    }
+
+    /// The retained true semantics of an `AcDbXline` / `AcDbRay` entity, if it
+    /// has one.
+    ///
+    /// `None` means "no construct record": the row is an ordinary finite line
+    /// (or an old archive entry). The display/pick geometry is always the
+    /// entity row's finite [`SemanticGeometry::Line`](cad_domain::SemanticGeometry);
+    /// this record is the source definition used by export and transforms.
+    pub fn entity_construct_line(&self, id: EntityId) -> Option<&cad_domain::ConstructLine> {
+        self.entity_construct_lines.get(&id)
     }
 
     /// Restore a display state captured by [`Self::entity_display_state`].
@@ -128,6 +140,13 @@ impl DrawingDatabase {
     fn apply_entity_display_state(&mut self, id: EntityId, state: &EntityDisplayState) {
         self.invalidate_bounds_cache();
         self.render_attributes.insert(id, state.attributes.clone());
+        // Additive: a state without a construct record leaves an existing
+        // record untouched, so a colour/linetype update never erases the
+        // retained `XLINE`/`RAY` semantics. Removal is `remove_entity`'s job;
+        // restore (undo/redo) carries `Some(record)`.
+        if let Some(construct) = &state.construct_line {
+            self.entity_construct_lines.insert(id, construct.clone());
+        }
         for block in &state.visibility.blocks {
             if let Some(definition) = self.blocks.get_mut(block) {
                 if !definition.entities.contains(&id) {

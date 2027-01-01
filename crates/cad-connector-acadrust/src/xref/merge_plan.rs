@@ -687,6 +687,8 @@ fn plan_merge_core(
                 EntityDisplayState {
                     attributes,
                     visibility: Default::default(),
+
+                    construct_line: None,
                 },
             ));
             members
@@ -782,6 +784,8 @@ fn plan_merge_core(
                 EntityDisplayState {
                     attributes: Default::default(),
                     visibility: Default::default(),
+
+                    construct_line: None,
                 },
             ));
             entity_rows.push(entity);

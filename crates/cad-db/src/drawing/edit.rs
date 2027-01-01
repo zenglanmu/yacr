@@ -339,6 +339,9 @@ impl DrawingDatabase {
         // A deleted reference cannot keep a per-INSERT dynamic parameter list:
         // the list is keyed by entity id and would otherwise outlive its row.
         self.entity_dynamic_parameters.remove(&id);
+        // A deleted construct line cannot keep its retained base/direction
+        // record; an undo restores it from the patch's captured display state.
+        self.entity_construct_lines.remove(&id);
         self.hidden_entities.remove(&id);
         // A deleted element cannot keep a `params` block (the row is gone), and
         // a stale load diagnostic for it would name a non-element. Feature rows

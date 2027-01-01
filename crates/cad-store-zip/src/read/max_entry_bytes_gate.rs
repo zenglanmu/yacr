@@ -67,6 +67,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Retained XLINE/RAY construct-line records (`construct` on a `cad:Element`
+    // payload) are the newest tier (132): a pre-132 reader refuses the unknown
+    // element key and would drop the true base/direction semantics. Refuse
+    // first so any lower-minor archive carrying one reports the 132 tier.
+    super::construct_line_gate::reject_construct_line_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // Associative DIMBREAK gap sources (`sources` on a `cad:Dimension` `breaks`
     // row) are the newest tier (131): a pre-131 reader refuses the unknown row
     // key and would drop the source link. Refuse first so any lower-minor

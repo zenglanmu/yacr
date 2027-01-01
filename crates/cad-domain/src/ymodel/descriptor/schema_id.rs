@@ -201,6 +201,14 @@ pub enum FieldKind {
     /// row is the same object minus this key, and the writer never emits
     /// `"dynamic_parameters": null`.
     DynamicBlockParameters,
+    /// The element's optional construct-line record (`construct`, minor 132),
+    /// or **absent** when the element is not a stored `AcDbXline` / `AcDbRay`
+    /// with retained base/direction semantics. Encoded by `cad-db`
+    /// (`snapshot/elements`), not by this crate.
+    ///
+    /// Same absent-means-`None` rule: every ordinary element row is the same
+    /// object minus this key, and the writer never emits `"construct": null`.
+    ConstructLine,
     /// `AttributeFlags` (the six `ATTDEF` group-70 behaviour booleans plus the
     /// minor-74 `multiple_lines` flag, ADR-0055).
     AttributeFlags,
@@ -282,5 +290,10 @@ pub const CAD_ELEMENT: ClassDescriptor = ClassDescriptor {
         // dynamic-block parameter list, appended last and omitted when empty.
         // A pre-122 reader refuses the key, so it is never written as `null`.
         field("dynamic_parameters", FieldKind::DynamicBlockParameters),
+        // Minor 132: the retained true semantics of an XLINE/RAY (base, unit
+        // direction, ray flag), appended last and omitted for every other
+        // element. A pre-132 reader refuses the unknown key, so it is never
+        // written as `null`.
+        field("construct", FieldKind::ConstructLine),
     ],
 };

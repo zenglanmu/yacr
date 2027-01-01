@@ -1,4 +1,3 @@
-
 /// Extract one block bundle from an already-built source database (tests and the
 /// byte entry share this core).
 pub(crate) fn extract_block_from_database(
@@ -86,6 +85,8 @@ pub(crate) fn extract_block_from_database(
                     EntityDisplayState {
                         attributes,
                         visibility: Default::default(),
+
+                        construct_line: None,
                     },
                 ));
             }

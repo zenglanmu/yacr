@@ -266,6 +266,55 @@ fn construct_lines_import_as_partial_capabilities_not_verified() {
             matches!(stored.geometry, SemanticGeometry::Line { .. }),
             "{type_key} must still reduce to a finite line"
         );
+        // The true source semantics are retained beside the finite display row.
+        let construct = drawing
+            .database
+            .entity_construct_line(stored.id)
+            .unwrap_or_else(|| panic!("{type_key} has no retained construct record"));
+        assert_eq!(
+            construct.type_key(),
+            type_key,
+            "the ray flag matches the class"
+        );
+        match type_key {
+            "AcDbXline" => {
+                assert_eq!(
+                    construct.base,
+                    Point3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0
+                    }
+                );
+                assert_eq!(
+                    construct.direction,
+                    Point3 {
+                        x: 1.0,
+                        y: 0.0,
+                        z: 0.0
+                    }
+                );
+            }
+            "AcDbRay" => {
+                assert_eq!(
+                    construct.base,
+                    Point3 {
+                        x: 0.0,
+                        y: 5.0,
+                        z: 0.0
+                    }
+                );
+                assert_eq!(
+                    construct.direction,
+                    Point3 {
+                        x: 0.0,
+                        y: 1.0,
+                        z: 0.0
+                    }
+                );
+            }
+            other => panic!("unexpected construct class {other}"),
+        }
         let capability = drawing
             .report
             .capabilities

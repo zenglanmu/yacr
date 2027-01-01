@@ -194,7 +194,7 @@ fn xline_is_clipped_to_the_expanded_model_bounds_in_both_directions() {
         .message;
     assert!(message.contains("finite segment"), "{message}");
     assert!(message.contains("model bounds"), "{message}");
-    assert!(message.contains("LINE"), "{message}");
+    assert!(message.contains("XLINE"), "{message}");
 }
 
 #[test]
@@ -278,7 +278,7 @@ fn an_empty_drawing_uses_the_default_box_around_the_base_point() {
         .unwrap()
         .message;
     assert!(message.contains("default 1000-unit box"), "{message}");
-    assert!(message.contains("LINE"), "{message}");
+    assert!(message.contains("XLINE"), "{message}");
 }
 
 #[test]
@@ -451,4 +451,244 @@ fn viewer_mode_refuses_both_commands_before_any_write() {
     }
     assert_eq!(revision(&app), before, "a refusal must not write");
     assert!(!app.can_undo(&DocumentId(1)));
+}
+
+/// The retained construct record of `id`, asserting it is present and returning
+/// it for exact comparisons.
+fn stored_construct(app: &Application, id: EntityId) -> cad_domain::ConstructLine {
+    app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_construct_line(id)
+        .cloned()
+        .unwrap_or_else(|| panic!("entity {} has no construct record", id.0))
+}
+
+fn selection_ref(entity: EntityId) -> SelectionRef {
+    SelectionRef {
+        document: DocumentId(1),
+        entity,
+        instance: InstancePath::default(),
+        sub_element: None,
+    }
+}
+
+#[test]
+fn creation_keeps_the_original_base_and_unit_direction_for_both_construct_classes() {
+    let (mut app, mut session) = app_with_bounds(AppMode::Work);
+    let xline = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateXLine,
+        CommandPayload::XLine {
+            base: point(0.0, 5.0),
+            through: point(3.0, 5.0),
+        },
+    )
+    .unwrap();
+    let xline_id = EntityId(xline.objects[0].0);
+    let record = stored_construct(&app, xline_id);
+    assert!(!record.ray);
+    assert!(!record.matches_type_key("AcDbRay"));
+    assert_point_close(record.base, point(0.0, 5.0));
+    assert_point_close(record.direction, point(1.0, 0.0));
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .entity(xline_id)
+            .unwrap()
+            .object
+            .type_key,
+        "AcDbXline"
+    );
+
+    let ray = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateRay,
+        CommandPayload::Ray {
+            base: point(5.0, 0.0),
+            through: point(5.0, 4.0),
+        },
+    )
+    .unwrap();
+    let ray_id = EntityId(ray.objects[0].0);
+    let record = stored_construct(&app, ray_id);
+    assert!(record.ray);
+    assert!(record.matches_type_key("AcDbRay"));
+    assert_point_close(record.base, point(5.0, 0.0));
+    assert_point_close(record.direction, point(0.0, 1.0));
+}
+
+#[test]
+fn the_construct_record_survives_a_snapshot_reopen() {
+    use cad_domain::DocumentIdentity as Identity;
+    let (mut app, mut session) = app_with_bounds(AppMode::Work);
+    let xline = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateXLine,
+        CommandPayload::XLine {
+            base: point(0.0, 5.0),
+            through: point(1.0, 5.0),
+        },
+    )
+    .unwrap();
+    let xline_id = EntityId(xline.objects[0].0);
+    let ray = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateRay,
+        CommandPayload::Ray {
+            base: point(5.0, 0.0),
+            through: point(5.0, 1.0),
+        },
+    )
+    .unwrap();
+    let ray_id = EntityId(ray.objects[0].0);
+    let before_x = stored_construct(&app, xline_id);
+    let before_r = stored_construct(&app, ray_id);
+
+    let snapshot = {
+        let document = &app.workspace.documents[&DocumentId(1)];
+        document
+            .drawing
+            .snapshot(
+                document.units.clone(),
+                Identity::Temporary(1),
+                Vec::new(),
+                document.drawing.revision(),
+            )
+            .expect("snapshot")
+    };
+    assert!(snapshot.has_construct_line());
+    let loaded = cad_db::DrawingDatabase::from_snapshot(&snapshot).expect("reopen");
+    assert_eq!(loaded.entity_construct_line(xline_id), Some(&before_x));
+    assert_eq!(loaded.entity_construct_line(ray_id), Some(&before_r));
+    // The display geometry is still the finite Line row on both entities.
+    for id in [xline_id, ray_id] {
+        assert!(matches!(
+            &loaded.entity(id).unwrap().geometry,
+            SemanticGeometry::Line { .. }
+        ));
+    }
+}
+
+#[test]
+fn undo_and_redo_keep_the_construct_record_exact() {
+    let (mut app, mut session) = app_with_bounds(AppMode::Work);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateXLine,
+        CommandPayload::XLine {
+            base: point(0.0, 5.0),
+            through: point(1.0, 5.0),
+        },
+    )
+    .unwrap();
+    let id = EntityId(outcome.objects[0].0);
+    let record = stored_construct(&app, id);
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    assert!(app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_construct_line(id)
+        .is_none());
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    assert_eq!(stored_construct(&app, id), record);
+}
+
+#[test]
+fn copy_rotate_and_erase_sync_the_construct_record() {
+    let (mut app, mut session) = app_with_bounds(AppMode::Work);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CreateXLine,
+        CommandPayload::XLine {
+            base: point(0.0, 5.0),
+            through: point(1.0, 5.0),
+        },
+    )
+    .unwrap();
+    let source = EntityId(outcome.objects[0].0);
+    let source_record = stored_construct(&app, source);
+
+    // COPY: the copy carries a translated base and the same unit direction.
+    let copy = execute(
+        &mut app,
+        &mut session,
+        CommandId::CopyEntities,
+        CommandPayload::Copy {
+            refs: vec![selection_ref(source)],
+            delta: point(5.0, 2.0),
+        },
+    )
+    .unwrap();
+    let copy_id = EntityId(copy.objects[0].0);
+    let copied = stored_construct(&app, copy_id);
+    assert_eq!(copied.ray, source_record.ray);
+    assert_point_close(
+        copied.base,
+        Point3 {
+            x: source_record.base.x + 5.0,
+            y: source_record.base.y + 2.0,
+            z: source_record.base.z,
+        },
+    );
+    assert_point_close(copied.direction, source_record.direction);
+
+    // ROTATE: the copy's base turns about the origin and its direction turns
+    // with it; the ray flag stays.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::RotateEntities,
+        CommandPayload::Rotate {
+            refs: vec![selection_ref(copy_id)],
+            base: point(0.0, 0.0),
+            angle: std::f64::consts::FRAC_PI_2,
+        },
+    )
+    .unwrap();
+    let rotated = stored_construct(&app, copy_id);
+    assert_close(rotated.base.x, -7.0);
+    assert_close(rotated.base.y, 5.0);
+    assert_close(rotated.direction.x, 0.0);
+    assert_close(rotated.direction.y, 1.0);
+    assert!(!rotated.ray);
+
+    // ERASE + undo: the record is pruned with the row and restored by undo.
+    session.selection = SelectionSet::from_refs([selection_ref(copy_id)]);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::EraseEntities,
+        CommandPayload::None,
+    )
+    .unwrap();
+    assert!(app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_construct_line(copy_id)
+        .is_none());
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    assert_eq!(stored_construct(&app, copy_id), rotated);
 }

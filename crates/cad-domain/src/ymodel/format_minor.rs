@@ -740,4 +740,13 @@
 /// reader would refuse the unknown key, so the read gate refuses a lower-minor
 /// archive carrying it as `unsupported_minor` instead of silently dropping the
 /// source link and freezing the gap.
-pub const FORMAT_MINOR: u32 = 131;
+/// `132` adds the optional `construct` record on a `cad:Element` payload: the
+/// retained true semantics of an `XLINE` / `RAY` entity (`base`, unit
+/// `direction`, `ray` flag). The stored element geometry stays the finite
+/// `cad:Line` display segment; the record is what lets the exporter write a
+/// real `XLINE` / `RAY` again. The writer emits the key only for an element
+/// carrying a construct record, so every ordinary element row (and every
+/// earlier archive) keeps its exact pre-132 shape and lower minor; a pre-132
+/// reader refuses the unknown key, so the read gate refuses a lower-minor
+/// archive carrying it as `unsupported_minor`.
+pub const FORMAT_MINOR: u32 = 132;

@@ -1,4 +1,3 @@
-
 /// Merge the bundle's layer / linetype / text-style / dimension-style rows into
 /// the candidate: reuse same-name local rows and copy missing ones with fresh
 /// ids. Returns the remap maps and the reversible patch rows.
@@ -212,6 +211,8 @@ pub(crate) fn copy_design_center_block_members(
             .map(|state| EntityDisplayState {
                 attributes: state.attributes.clone(),
                 visibility: Default::default(),
+
+                construct_line: None,
             })
             .unwrap_or_default();
         entity_changes.push((target_id, Some(new_entity.clone())));

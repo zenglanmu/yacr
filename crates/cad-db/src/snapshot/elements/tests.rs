@@ -38,7 +38,7 @@ fn round_trip(
     attributes: Option<&EntityRenderAttributes>,
     invisible: bool,
 ) -> DecodedElement {
-    let encoded = encode(entity, attributes, invisible, None, None, None).expect("encode");
+    let encoded = encode(entity, attributes, invisible, None, None, None, None).expect("encode");
     let text = serde_json::to_string(&encoded).expect("serialize");
     let parsed: Value = serde_json::from_str(&text).expect("parse");
     let mut decoded = decode(&parsed).expect("decode");
@@ -61,7 +61,7 @@ fn model_paper_block_and_opaque_rows_round_trip() {
     );
     assert_eq!(decoded.entity.draw_order, 0, "draw order is runtime state");
 
-    let value = encode(&model, None, false, None, None, None).expect("encode");
+    let value = encode(&model, None, false, None, None, None, None).expect("encode");
     assert_eq!(value["space"], json!({ "kind": "model" }));
     assert_eq!(value["layer"], json!(LayerId(2).persistent().raw()));
     assert_eq!(value["source_handle"], json!("2F"));
@@ -77,7 +77,7 @@ fn model_paper_block_and_opaque_rows_round_trip() {
         round_trip(&paper, None, false).entity.space,
         SpaceId::Paper(LayoutId(1))
     );
-    let value = encode(&paper, None, false, None, None, None).expect("encode");
+    let value = encode(&paper, None, false, None, None, None, None).expect("encode");
     assert_eq!(
         value["space"],
         json!({ "kind": "paper", "id": LayoutId(1).persistent().raw() }),
@@ -92,7 +92,7 @@ fn model_paper_block_and_opaque_rows_round_trip() {
         LayerId(3),
         "a block member still belongs to a layer"
     );
-    let value = encode(&block, None, false, None, None, None).expect("encode");
+    let value = encode(&block, None, false, None, None, None, None).expect("encode");
     assert_eq!(
         value["space"],
         json!({ "kind": "block", "id": BlockId(2).persistent().raw() })
@@ -154,7 +154,8 @@ fn render_attributes_round_trip_with_nan_scale_and_clip() {
     };
     let entity = sample(7, 2, SpaceId::Model, line());
 
-    let encoded = encode(&entity, Some(&attributes), false, None, None, None).expect("encode");
+    let encoded =
+        encode(&entity, Some(&attributes), false, None, None, None, None).expect("encode");
     assert_eq!(
         encoded["render_attributes"]["linetype_scale"],
         json!({ "$f64": "nan" }),
@@ -188,7 +189,8 @@ fn render_attributes_round_trip_with_nan_scale_and_clip() {
     );
     // An unsoftened entity omits the key entirely (the minor-21 gate).
     let plain = EntityRenderAttributes::default();
-    let encoded_plain = encode(&entity, Some(&plain), false, None, None, None).expect("encode");
+    let encoded_plain =
+        encode(&entity, Some(&plain), false, None, None, None, None).expect("encode");
     assert!(
         encoded_plain["render_attributes"].get("soften").is_none(),
         "an unset soften key is omitted, never written as null"
@@ -239,7 +241,7 @@ fn absent_source_handle_and_invisible_round_trip() {
     assert!(decoded.invisible);
     assert_eq!(decoded.entity, entity);
 
-    let value = encode(&entity, None, true, None, None, None).expect("encode");
+    let value = encode(&entity, None, true, None, None, None, None).expect("encode");
     assert!(value["source_handle"].is_null());
     assert_eq!(value["invisible"], json!(true));
 }
@@ -247,7 +249,7 @@ fn absent_source_handle_and_invisible_round_trip() {
 #[test]
 fn malformed_rows_are_refused() {
     let entity = sample(1, 2, SpaceId::Model, line());
-    let base = encode(&entity, None, false, None, None, None).expect("encode");
+    let base = encode(&entity, None, false, None, None, None, None).expect("encode");
     let refused = |value: Value, needle: &str| {
         let error = decode(&value).expect_err("must be refused");
         assert!(error.detail.contains(needle), "{error}");
@@ -287,6 +289,7 @@ fn malformed_rows_are_refused() {
         None,
         None,
         None,
+        None,
     )
     .expect("encode");
     unknown_escape["render_attributes"]["linetype_scale"] = json!({ "$f64": "snan" });
@@ -300,6 +303,7 @@ fn the_encoded_row_matches_the_descriptor() {
         &entity,
         Some(&EntityRenderAttributes::default()),
         true,
+        None,
         None,
         None,
         None,
@@ -320,6 +324,9 @@ fn the_encoded_row_matches_the_descriptor() {
     // Minor 122: an element without projected per-INSERT dynamic-block
     // parameters omits `dynamic_parameters`, so this row is minus that key.
     expected.remove("dynamic_parameters");
+    // Minor 132: an element without a retained construct-line record omits
+    // `construct`, so this row is minus that key.
+    expected.remove("construct");
     assert_eq!(
         keys, expected,
         "the row is exactly the descriptor's field set"
@@ -355,6 +362,7 @@ fn the_encoded_row_matches_the_descriptor() {
             FieldKind::DynamicBlockParameters => {
                 check(encoded.is_array() || encoded.is_null(), name)
             }
+            FieldKind::ConstructLine => check(encoded.is_object() || encoded.is_null(), name),
             FieldKind::Geometry => check(encoded.get("class").is_some_and(Value::is_string), name),
             other => panic!("{name} uses {other:?}, which no test here exercises"),
         }
