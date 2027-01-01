@@ -23,6 +23,18 @@ import type { Translator } from '../i18n.ts';
 /** The stable prefix the renderer puts on `cad_status.error` for this fallback. */
 export const GPU_FALLBACK_TOKEN = 'gpu.pulled.insufficient-vram';
 
+/**
+ * The chrome's own status-bar tokens for `COPYHIST` (set through the transient
+ * `error` slot, the same one-line channel every chrome notice uses).
+ *
+ * They reuse the existing catalog strings `command.history.copied` and
+ * `command.history_empty`: a copy that happened is a success line, an empty
+ * history is an informational line, and a failed write stays an error sentence
+ * from the caller (never one of these tokens).
+ */
+export const COPY_HISTORY_COPIED_TOKEN = 'copyhist.copied';
+export const COPY_HISTORY_EMPTY_TOKEN = 'copyhist.empty';
+
 /** The catalog key of the short banner label for a known token. */
 const GPU_FALLBACK_SHORT_KEY = 'gpu.pulled.insufficient_vram.short';
 
@@ -50,6 +62,10 @@ const BANNER_TOKEN_KEYS: ReadonlyArray<readonly [string, string]> = [
   ['pointcloudattach.cancelled', 'pointcloudattach.cancelled'],
   // Background recovery: one low-key success line per document, not per tick.
   ['recovery.saved', 'recovery.saved'],
+  // COPYHIST's status-bar outcome: the catalog already words "Copied" and
+  // "No commands yet", so the tokens only select the tone.
+  [COPY_HISTORY_COPIED_TOKEN, 'command.history.copied'],
+  [COPY_HISTORY_EMPTY_TOKEN, 'command.history_empty'],
 ];
 
 /** How the status bar should present one host status line. */
@@ -66,6 +82,8 @@ export function bannerTone(error: string): BannerTone {
   if (error.startsWith('make2d.done')) return 'success';
   if (error.startsWith('pointcloudattach.done')) return 'success';
   if (error.startsWith('recovery.saved')) return 'success';
+  if (error.startsWith(COPY_HISTORY_COPIED_TOKEN)) return 'success';
+  if (error.startsWith(COPY_HISTORY_EMPTY_TOKEN)) return 'notice';
   if (error.startsWith('make2d.stale') || error.startsWith('make2d.cancelled')) return 'notice';
   if (error.startsWith('pointcloudattach.stale') || error.startsWith('pointcloudattach.cancelled')) {
     return 'notice';

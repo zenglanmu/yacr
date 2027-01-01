@@ -140,6 +140,14 @@ export interface LocalSelectorHost {
    * `-PUBLISH` stay the host's).
    */
   readonly openPublish: () => void;
+  /**
+   * Copy the F2 command history window's text to the system clipboard
+   * (bare `COPYHIST`). The shell reads the same typed record + host echo fold
+   * the window renders and reports the outcome itself; this returns nothing,
+   * and it is only called when a drawing is open (the submit path keeps the
+   * document-scoped admission otherwise).
+   */
+  readonly copyCommandHistory: () => void;
   /** Open the Input Search Options dialog (bare `INPUTSEARCHOPTIONS`; local preferences). */
   readonly openInputSearchOptions: () => void;
   /** Open the Drawing Properties dialog (bare `DWGPROPS`). */

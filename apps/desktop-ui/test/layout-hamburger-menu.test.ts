@@ -4,7 +4,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
-import { LAYOUT_MENU_IDS, layoutHamburgerMenu } from '../src/layout/layout-menu.ts';
+import {
+  LAYOUT_MENU_IDS,
+  layoutHamburgerMenu,
+  layoutPublishPreselection,
+} from '../src/layout/layout-menu.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -49,7 +53,6 @@ test('the hamburger menu keeps the official 2024 order with real and pending ent
   for (const [id, key, pendingKey] of [
     [LAYOUT_MENU_IDS.fromTemplate, 'layout.menu.from_template', 'layout.menu.pending.from_template'],
     [LAYOUT_MENU_IDS.selectAllLayouts, 'layout.menu.select_all_layouts', 'layout.menu.pending.select_all_layouts'],
-    [LAYOUT_MENU_IDS.publishSelected, 'layout.menu.publish_selected', 'layout.menu.pending.publish_selected'],
     [LAYOUT_MENU_IDS.dockAboveStatusBar, 'layout.menu.dock_above_status_bar', 'layout.menu.pending.dock'],
     [LAYOUT_MENU_IDS.dockInlineStatusBar, 'layout.menu.dock_inline_status_bar', 'layout.menu.pending.dock'],
   ]) {
@@ -61,6 +64,15 @@ test('the hamburger menu keeps the official 2024 order with real and pending ent
     assert.ok(zh[key]?.trim() && en[key]?.trim(), `${key} is translated in both catalogs`);
     assert.ok(zh[pendingKey]?.trim() && en[pendingKey]?.trim(), `${pendingKey} is translated in both catalogs`);
   }
+  // Publish Selected Layouts... is real now: it opens the Publish Sheets
+  // dialog with the active paper layout preselected (the dialog owns submit).
+  const publish = byId(LAYOUT_MENU_IDS.publishSelected);
+  assert.equal(publish.key, 'layout.menu.publish_selected');
+  assert.equal(publish.enabled, true);
+  assert.equal(publish.command, null, 'opens the dialog; no direct dispatch string');
+  assert.equal(publish.pendingKey, undefined);
+  assert.deepEqual(layoutPublishPreselection(layout1), [1]);
+  assert.equal(layoutPublishPreselection(model), null, 'the model tab is not a sheet');
 
   const modelRow = byId('layout.switch.model');
   assert.deepEqual([modelRow.key, modelRow.enabled, modelRow.command, modelRow.checked], [
@@ -111,11 +123,15 @@ test('the hamburger button and menu are wired in LayoutTabs through the shared C
 
   // Pending entries never reach an action switch in the component.
   for (const id of [
-    'fromTemplate', 'selectAllLayouts', 'publishSelected',
+    'fromTemplate', 'selectAllLayouts',
     'dockAboveStatusBar', 'dockInlineStatusBar',
   ]) {
     assert.equal(component.includes(`LAYOUT_MENU_IDS.${id}`), false, `${id} stays a disabled menu row`);
   }
+  // Publish Selected Layouts... reaches the same openPublish surface as the
+  // layout right-click menu, with the active tab preselected.
+  assert.ok(component.includes('case LAYOUT_MENU_IDS.publishSelected:'));
+  assert.ok(component.includes("openPublish(layoutPublishPreselection(current.kind === 'tab' ? current.tab : activeTab));"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(component), false, 'no hardcoded CJK');
   const model = await readModule('layout/layout-menu.ts');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(model), false, 'no hardcoded CJK in the menu model');

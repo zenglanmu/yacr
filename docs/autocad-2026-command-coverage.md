@@ -803,7 +803,7 @@
 | `COPYBASE` | 部分实现 | 应用内剪贴板 + 基点；不是 OS 剪贴板，不跨应用 |
 | `COPYCLIP` | 部分实现 | 应用内剪贴板；不是 OS 剪贴板，不跨应用 |
 | `COPYFROMTRACE` | 部分实现 | 具名拒绝（`copyfromtrace.unsupported: this build has no collaboration trace model`）。 |
-| `COPYHIST` | 部分实现 | 只读报告（`copyhist.not_tracked`）：会话不存命令历史文本，界面命令日志自管；未复制任何内容。 |
+| `COPYHIST` | 部分实现 | 界面 chrome 本地复制（R63）：有文档时把 F2 命令历史窗口的同一文本（`commandWindowRows` + `commandWindowText`）经 `navigator.clipboard.writeText`（不可用/被拒时回退临时 textarea + `execCommand('copy')`）写入系统剪贴板，成功由状态条提示“已复制”；两种写入都失败提示“复制失败”，空历史不写剪贴板并提示“暂无命令记录”，均不假成功。无文档仍按文档域准入拒绝（`plot.no_document`）；不新增宿主 wire 命令。宿主直连 `COPYHIST` 仍为只读报告 `copyhist.not_tracked`（会话不存命令历史文本）。 |
 | `COPYLINK` | 部分实现 | 具名拒绝（`copylink.unsupported: OLE/clipboard linking is owned by the host`）。 |
 | `COPYM` | 部分实现 | 具名拒绝（`copym.unsupported: this build has no multi-copy (Repeat/Array/Divide/Measure) session model`）。 |
 | `COPYTOLAYER` | 部分实现 | 真实编辑：首个选中实体图层为目标，其余实体以新 id 复制到该层；原实体不变；一条事务/一步撤销；无图层提示。 |
@@ -1224,7 +1224,7 @@
 | `PSPACE` | 完整实现 | 复用同一 `switch_space_command` 路径，不写库/不升修订/不入历史、不动 `CVPORT` 标记；无图纸布局 `pspace.no_layout`；**已在图纸空间时是 `pspace.noop`**（保留活动布局与相机，位级不变） |
 | `PSTSCALE` | 完整实现 | 同一因子作用于 `TEXT`/`MTEXT`（高度 + MTEXT wrap 宽度）与 **`MULTILEADER`/`TABLE` 文本**（含样式快照高度）；块参照按 `pstscale.not_text` 拒绝；退化存储长度 `*.degenerate`、非法结果 `*.invalid_result`；一条事务/一步撤销 |
 | `PTYPE` | 已实现 | `PTYPE <code> [size]` 委托既有 `PDMODE`/`PDSIZE` 头部写入（两次 header 写、无 header undo 补丁）；bare 为只读报告 |
-| `PUBLISH` | 部分实现 | **PDF/DSD 子集（R62）**：`PUBLISH PDF <path.pdf> [layout...]`（指定顺序或全部非空纸面布局；Model 行排除、空布局跳过）与 `PUBLISH DSD <path.dsd> PDF <path.pdf>`（仅当前 `.dwg` 匹配、Setup 为空、按 DSD 顺序）经 `export_pdf_layouts`/`export_pdf_layouts_selected` + `plan_plot_for_record` 生成一个多页 PDF，经宿主 `write_named_file` 写盘；每页按该布局 PLOTSETTINGS 的纸/边距/旋转/比例；只读不改图（Viewer-legal）；≤64 页同步上限（`publish.page_budget`）；无文件系统 `unsupported-runtime: publish`；裸 `PUBLISH` 宿主只读报告 `publish.needs_payload`、chrome 打开 Publish Sheets。仍缺 DWF/DWFx/BP3/多文档/图纸集/后台/日志/绘图仪与进度/取消。 |
+| `PUBLISH` | 部分实现 | **PDF/DSD 子集（R62）**：`PUBLISH PDF <path.pdf> [layout...]`（指定顺序或全部非空纸面布局；Model 行排除、空布局跳过）与 `PUBLISH DSD <path.dsd> PDF <path.pdf>`（仅当前 `.dwg` 匹配、Setup 为空、按 DSD 顺序）经 `export_pdf_layouts`/`export_pdf_layouts_selected` + `plan_plot_for_record` 生成一个多页 PDF，经宿主 `write_named_file` 写盘；每页按该布局 PLOTSETTINGS 的纸/边距/旋转/比例；只读不改图（Viewer-legal）；≤64 页同步上限（`publish.page_budget`）；无文件系统 `unsupported-runtime: publish`；裸 `PUBLISH` 宿主只读报告 `publish.needs_payload`、chrome 打开 Publish Sheets。**R63 菜单接线**：布局标签右键菜单与汉堡菜单的 `Publish Selected Layouts...` 不再是 pending 行——打开同一 Publish Sheets 对话框并预选当前布局（标签右键=该标签；汉堡=活动纸面布局；Model 标签回退对话框默认全选），确认后走既有 `PUBLISH PDF <path> [layout...]`。仍缺 DWF/DWFx/BP3/多文档/图纸集/后台/日志/绘图仪与进度/取消。 |
 | `PURGE` | 完整实现 | 清理未使用的**图层**（复用 `DELETELAYER` 引用拒绝）、**块/文字样式/线型**（新增 `delete_block`/`delete_style`/`delete_linetype` 与 `ensure_*` 在用判定，块成员同批删除；`block.in_use`/`style.in_use`/`linetype.in_use`/`style.standard_undeletable`/`linetype.continuous_undeletable` 逐对象具名拒绝）；块/样式/线型为一条批/一条事务/一步撤销 | 图层删除仍**有意不记历史**（`DELETELAYER` 既有行为）；仅导入才存在的未命名块行不作为候选（声明） |
 | `PURGEAECDATA` | 部分实现 | 只读能力报告：本构建不导入/建模 AEC 对象，无 AEC 数据可清理（`purgeaecdata.no_aec_model`）；不写库。 |
 | `PUSHTODOCSCLOSE` | 部分实现 | 具名拒绝（`pushtodocsclose.unsupported: no Autodesk Docs connector model`）。 |
@@ -1722,7 +1722,7 @@
 | 208 | `COPYBASE` | 部分实现 | Copies selected objects to the Clipboard along with a specified base point. | 应用内剪贴板 + 基点；不是 OS 剪贴板，不跨应用 |
 | 209 | `COPYCLIP` | 部分实现 | Copies selected objects to the Clipboard. | 应用内剪贴板；不是 OS 剪贴板，不跨应用 |
 | 210 | `COPYFROMTRACE` | 部分实现 | Copies objects from a trace into the drawing. | 具名拒绝（`copyfromtrace.unsupported: this build has no collaboration trace model`）。 |
-| 211 | `COPYHIST` | 部分实现 | Copies the text in the command line history to the Clipboard. | 只读报告（`copyhist.not_tracked`）：会话不存命令历史文本，界面命令日志自管；未复制任何内容。 |
+| 211 | `COPYHIST` | 部分实现 | Copies the text in the command line history to the Clipboard. | 界面 chrome 本地复制（R63）：有文档时复制 F2 命令历史窗口的同一文本到系统剪贴板（写入被拒/不可用/空历史均不假成功）；宿主直连仍报告 `copyhist.not_tracked`（会话不存历史文本）。 |
 | 212 | `COPYLINK` | 部分实现 | Copies the current view to the Clipboard for linking to other OLE applications. | 具名拒绝（`copylink.unsupported: OLE/clipboard linking is owned by the host`）。 |
 | 213 | `COPYM` | 部分实现 | Copies multiple objects with Repeat, Array, Divide and Measure options. | 具名拒绝（`copym.unsupported: this build has no multi-copy (Repeat/Array/Divide/Measure) session model`）。 |
 | 214 | `-COPYTOLAYER` | 部分实现 | Copies one or more objects to another layer from the Command prompt. | 真实编辑：同 COPYTOLAYER，命令行拼写；一条事务/一步撤销。 |

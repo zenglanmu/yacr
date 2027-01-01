@@ -21,6 +21,7 @@ import { isQuickSelectDialogCommand } from '../properties/quick-select.ts';
 import { isSelectionFilterDialogCommand } from '../cad/selection-filter-dialog.ts';
 import { isPurgeDialogCommand } from './purge-dialog.ts';
 import { isInputSearchOptionsDialogCommand } from './input-search-options.ts';
+import { isCopyHistCommand } from './history-copy.ts';
 import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
 import { isPlotStyleTableDialogCommand } from '../cad/plot-style-table.ts';
 import { isSheetSetDialogCommand } from '../cad/sheet-set.ts';
@@ -129,6 +130,14 @@ export type LocalSelectorResult =
   | { readonly kind: 'exportPdf' }
   /** Open the Publish Sheets dialog (bare `PUBLISH`; argument forms stay the host's). */
   | { readonly kind: 'publish' }
+  /**
+   * Copy the F2 command history text to the system clipboard (bare `COPYHIST`).
+   *
+   * Document-scoped like its admission: with no drawing the submit path leaves
+   * the line to `admitCommandText` (`plot.no_document`) instead of copying, so
+   * the one admission gate is unchanged.
+   */
+  | { readonly kind: 'copyHistory' }
   /** Open the AutoCAD 2024-style Input Search Options dialog (bare `INPUTSEARCHOPTIONS`). */
   | { readonly kind: 'inputSearchOptions' }
   | { readonly kind: 'drawingProperties' }
@@ -338,6 +347,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isSheetSetDialogCommand(text)) return { kind: 'sheetSet' };
   if (isExportPdfDialogCommand(text)) return { kind: 'exportPdf' };
   if (isPublishDialogCommand(text)) return { kind: 'publish' };
+  if (isCopyHistCommand(text)) return { kind: 'copyHistory' };
   if (isInputSearchOptionsDialogCommand(text)) return { kind: 'inputSearchOptions' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isDimensionStyleDialogCommand(text)) return { kind: 'dimensionStyle' };

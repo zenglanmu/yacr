@@ -8,6 +8,7 @@ import {
   LAYOUT_MENU_IDS,
   LAYOUT_SWITCH_PREFIX,
   layoutDeleteConfirmMenu,
+  layoutPublishPreselection,
   layoutSwitchItemId,
   layoutSwitchLabelKey,
   layoutTabMenu,
@@ -61,11 +62,17 @@ test('the tab menu keeps the official 2024 order, enables only real actions and 
   for (const id of [
     LAYOUT_MENU_IDS.activate, LAYOUT_MENU_IDS.rename, LAYOUT_MENU_IDS.copy, LAYOUT_MENU_IDS.delete,
     LAYOUT_MENU_IDS.pageSetupManager, LAYOUT_MENU_IDS.plot, LAYOUT_MENU_IDS.export, LAYOUT_MENU_IDS.create,
+    LAYOUT_MENU_IDS.publishSelected,
   ]) {
     assert.equal(itemById(id).enabled, true, `${id} is real`);
   }
+  // Publish Selected Layouts... is now a real row: it opens the Publish Sheets
+  // dialog (which owns the submit), carries no dispatch string and no pending
+  // refusal sentence.
+  assert.equal(itemById(LAYOUT_MENU_IDS.publishSelected).command, null);
+  assert.equal(itemById(LAYOUT_MENU_IDS.publishSelected).pendingKey, undefined);
   for (const id of [
-    LAYOUT_MENU_IDS.moveOrCopy, LAYOUT_MENU_IDS.selectAllLayouts, LAYOUT_MENU_IDS.publishSelected,
+    LAYOUT_MENU_IDS.moveOrCopy, LAYOUT_MENU_IDS.selectAllLayouts,
     LAYOUT_MENU_IDS.draftingStandardSetup, LAYOUT_MENU_IDS.importAsSheet, LAYOUT_MENU_IDS.exportToModel,
   ]) {
     const pending = itemById(id);
@@ -120,6 +127,17 @@ test('the tab menu keeps the official 2024 order, enables only real actions and 
     [LAYOUT_MENU_IDS.deleteYes, 'layout.delete_yes'],
     [LAYOUT_MENU_IDS.deleteNo, 'dialog.options.cancel'],
   ]);
+});
+
+test('Publish Selected Layouts preselects the menu tab in the Publish Sheets dialog', () => {
+  // A paper layout tab (the right-clicked one) is the preselected sheet.
+  assert.deepEqual(layoutPublishPreselection(tab()), [1]);
+  assert.deepEqual(layoutPublishPreselection(tab({ id: 7, name: 'QA Sheet' })), [7]);
+  // The model tab is not a sheet: the dialog keeps its default all-layouts
+  // selection instead of inventing a row.
+  assert.equal(layoutPublishPreselection(tab({ id: null, name: null, command: 'MODEL' })), null);
+  assert.equal(layoutPublishPreselection(null), null);
+  assert.equal(layoutPublishPreselection(undefined), null);
 });
 
 test('Activate Previous, Activate Model Tab and the layout list use the real tab data', () => {
@@ -193,7 +211,7 @@ test('LayoutTabs wires right-click rename/delete/activate through the shared men
   assert.ok(component.includes('layoutTabMenu,'));
   assert.ok(component.includes("} from '../layout/layout-menu.ts';"));
   assert.ok(component.includes("import type { ContextMenuItem } from '../commands/context-menu.ts';"));
-  assert.ok(component.includes("import { openPageSetup } from '../chrome/surfaces.ts'"));
+  assert.ok(component.includes("import { openPageSetup, openPublish } from '../chrome/surfaces.ts';"));
   assert.ok(component.includes('onContextMenu={event => {'));
   assert.ok(component.includes("phase: 'main'"));
   assert.ok(component.includes('layoutRenameCommand(tab.name ?? \'\', renaming.draft)'));
@@ -213,6 +231,9 @@ test('LayoutTabs wires right-click rename/delete/activate through the shared men
   assert.ok(component.includes('previous: previousTab'));
   assert.equal(component.includes('layout.menu.move_or_copy'), false, 'pending rows have no fake action');
   assert.equal(component.includes('layout.menu.publish_selected'), false, 'pending rows have no fake action');
+  assert.ok(component.includes('layoutPublishPreselection,'));
+  assert.ok(component.includes('case LAYOUT_MENU_IDS.publishSelected:'));
+  assert.ok(component.includes("openPublish(layoutPublishPreselection(current.kind === 'tab' ? current.tab : activeTab));"));
   assert.ok(component.includes('case LAYOUT_MENU_IDS.pageSetupManager:'));
   assert.ok(component.includes('openPageSetup();'));
   assert.ok(component.includes('shell.runCommand(current.tab.command)'));

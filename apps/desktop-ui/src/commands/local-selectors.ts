@@ -165,6 +165,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSheetSet,
     openExportPdf,
     openPublish,
+    copyCommandHistory,
     openInputSearchOptions,
     openDrawingProperties,
     openDimensionStyle,
@@ -229,6 +230,11 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
   return useCallback((text: string, fromInput: boolean): boolean => {
     const result = localSelectorFor(text, layout);
     if (!result) return false;
+    // `COPYHIST` keeps its document-scoped admission: with no drawing the line
+    // falls through to the funnel's `admitCommandText` refusal (`plot.no_document`)
+    // before any IPC, exactly as before. With a drawing open the chrome copies
+    // the history text locally and never sends the word to the host.
+    if (result.kind === 'copyHistory' && documentLabel === null) return false;
     // A programmatic `TRAYSETTINGS` (the surface's own checkbox) is the router's
     // line: forwarding it is what toggles the session flag. Only the typed word
     // opens the surface.
@@ -255,6 +261,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'sheetSet': openSheetSet(); break;
       case 'exportPdf': openExportPdf(); break;
       case 'publish': openPublish(); break;
+      case 'copyHistory': copyCommandHistory(); break;
       case 'inputSearchOptions': openInputSearchOptions(); break;
       case 'drawingProperties': openDrawingProperties(); break;
       case 'dimensionStyle': openDimensionStyle(); break;
@@ -371,6 +378,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSheetSet,
     openExportPdf,
     openPublish,
+    copyCommandHistory,
     openInputSearchOptions,
     openResources,
     closeResources,

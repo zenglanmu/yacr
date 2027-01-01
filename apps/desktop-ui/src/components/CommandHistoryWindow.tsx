@@ -18,11 +18,12 @@
 // PageUp/PageDown/Home/End.
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Icon } from '../icons.tsx';
-import { IconButton } from './primitives.tsx';
+import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { commandWindowRows } from '../commands/command-window.ts';
 import { commandWindowText } from '../commands/history-copy.ts';
 import { commandHistoryScrollTarget } from '../commands/history-window-scroll.ts';
+import { useHistoryCopy } from '../commands/use-history-copy.ts';
 
 /** The focusables the modal window keeps Tab inside (its close button and pre). */
 const FOCUSABLE = [
@@ -42,6 +43,7 @@ export function CommandHistoryWindow() {
   const restoreRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<() => void>(() => {});
   const popupOpenRef = useRef(false);
+  const historyCopy = useHistoryCopy();
 
   const close = () => shell.setCommandHistoryOpen(false);
   closeRef.current = close;
@@ -193,6 +195,32 @@ export function CommandHistoryWindow() {
       )}
       <footer className="text-screen__foot">
         <span className="text-screen__hint">{t('command.history_window.hint')}</span>
+        {/* One live region for the copy outcome; it stays mounted and empty
+            between copies, so "Copied" / "Copy failed" is spoken only when it
+            happens and the window's text itself never changes. */}
+        <span
+          className={[
+            'history-panel__status',
+            historyCopy.status === 'failed' ? 'is-failed' : '',
+            historyCopy.status === 'copied' ? 'is-copied' : '',
+          ].filter(Boolean).join(' ')}
+          role="status"
+        >
+          {historyCopy.status === null
+            ? ''
+            : t(historyCopy.status === 'failed' ? 'command.history.copy_failed' : 'command.history.copied')}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="copy"
+          iconSize={13}
+          disabled={rows.length === 0}
+          title={t('command.history.copy')}
+          onClick={() => historyCopy.copy(body)}
+        >
+          {t('command.history.copy_all')}
+        </Button>
       </footer>
     </section>
   );
