@@ -88,11 +88,6 @@ const NEW_OWNERS = [
   ['MATLISTEXPORT', 'MATLISTEXPORT out.csv'],
   ['SHEETLISTEXPORT', 'SHEETLISTEXPORT out.csv'],
   ['REVISIONTABLEEXPORT', 'REVISIONTABLEEXPORT out.csv'],
-  ['VIEWBASE', 'VIEWBASE FRONT'],
-  ['VIEWPROJ', 'VIEWPROJ FRONT'],
-  ['VIEWUPDATE', 'VIEWUPDATE'],
-  ['VIEWDETAIL', 'VIEWDETAIL 0 0 5'],
-  ['VIEWSECTION', 'VIEWSECTION 0 0 10 0'],
 ] as const;
 
 const GROUPS = new Set(['annotate', 'draw', 'file', 'measure', 'modify', 'properties', 'view']);

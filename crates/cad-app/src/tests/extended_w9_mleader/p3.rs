@@ -111,6 +111,38 @@ pub(crate) fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
         .drawing = Arc::new(drawing);
     (app, session)
 }
+/// A drawing with layers 0/WALLS, paper layout 1 (no viewports) and the given
+/// entities.
+pub(crate) fn app_with_paper_layout(entities: Vec<DbEntity>) -> (Application, SessionState) {
+    let (mut app, session) = application_with_document();
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    for (id, name) in [(LayerId(0), "0"), (LayerId(3), "WALLS")] {
+        builder
+            .insert_layer(Layer {
+                id,
+                name: name.into(),
+                visible: true,
+            })
+            .unwrap();
+    }
+    builder
+        .insert_layout(cad_db::Layout {
+            id: LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: vec![],
+        })
+        .unwrap();
+    for entity in entities {
+        builder.insert_entity(entity).unwrap();
+    }
+    let drawing = builder.finish().unwrap();
+    app.workspace
+        .documents
+        .get_mut(&DocumentId(1))
+        .unwrap()
+        .drawing = Arc::new(drawing);
+    (app, session)
+}
 pub(crate) fn revision(app: &Application) -> Revision {
     app.workspace.documents[&DocumentId(1)].drawing.revision()
 }

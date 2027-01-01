@@ -334,7 +334,7 @@ test('Help records the Drawing action first and the new row adds no visible hint
   assert.equal(entry.labelKey, 'draw.kind.balloonstack');
   assert.equal(entry.icon, 'circle');
   assert.equal(entry.hintKey, 'draw.kind.balloonstack.hint');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 181);
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 186);
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(row => row.kind === 'action' && row.action === 'drawingBalloonStack').length,
     1,

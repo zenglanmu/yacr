@@ -180,9 +180,9 @@ const MECHANICAL_COMMANDS = set([
   'DRAWMODELITEMS', 'DRAWSMARTDIM', 'DRAWBOM',
   'DRAWVIEW', 'SECTIONVIEW', 'DETAILVIEW', 'DRAWNOTE',
   // Round 63: the model-document view family (recorded base/projected views,
-  // manual rebuild, recorded detail/section views) is mechanical-only like the
-  // DRAWVIEW/SECTIONVIEW/DETAILVIEW selectors above.
-  'VIEWBASE', 'VIEWPROJ', 'VIEWUPDATE', 'VIEWDETAIL', 'VIEWSECTION',
+  // manual rebuild, recorded detail/section views) stays a shared base command
+  // set: its catalog rows and Model Views panel are placed in the mechanical
+  // drawing ribbon, but the plugin ownership mirror keeps the selectors shared.
   'REVISION', 'REVISIONTABLE',
   // The Sketch tab's construction-geometry toggle (mechanical-only).
   'CONSTRUCTION',

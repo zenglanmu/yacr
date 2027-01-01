@@ -298,3 +298,8 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 
 - BEDIT/BCLOSE 有界块编辑器会话；PUBLISH 裸报告/64 页预算收尾（PDF/DSD 已在 main）；FLATSHOT 3D→2D 块；ATTEXT DXF 有界子集 + 15 个 BL: 模板字段；图层状态管理器状态投影/摘要/上限提示；DIMBREAK 关联交叉源（minor 131）；CONVTOMESH 精确体→三角网格；3DALIGN 三点对刚体三维对齐。
 - 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；`IMPORT`/`-WBLOCK` 交互；`DIMASSOC` 对象图（ACAD_DIMASSOC）；`BSAVE`/`BSAVEAS`；PUBLISH DWF/多文档/后台；ATTEXT `-ATTEXT`/`C:QUOTE`/`C:DELIM`；FLATSHOT 精确弧/REPLACE/EXPORT；3DALIGN 1/2 点与缩放形式。
+
+## 14. Round 63 进展（2027-01-01，8 条并行 lane）
+
+- FLATSHOT `REPLACE`/`EXPORT <path.dxf>` + 精确圆/弧/椭圆投影（全可见/全隐藏才精确，混合回退采样 LINE）；BSAVE/BSAVEAS 块编辑器保存；MLEADERALIGN `DISTRIBUTE`/`COLUMN`（COLUMN 为声明扩展）；HPGAPTOL 三入口 UI；COPYHIST 本地复制 + F2 复制全部 + 布局 Publish Selected Layouts 菜单；ATTEXT `C:QUOTE`/`C:DELIM` 模板指令；模型文档视图族 catalog/ribbon/面板/门禁（归属仍共享基座）；XLINE/RAY 构造 base/direction 保真存取 + DXF/DWG 真实往返（minor 132；真无限几何仍不做）。
+- 仍未做：XLINE/RAY 真无限几何（显示/TRIM/EXTEND 等仍有限裁剪段，TRIM/夹点不回写记录）；动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；`IMPORT`/`-WBLOCK` 交互；`DIMASSOC` 对象图（ACAD_DIMASSOC）；PUBLISH DWF/多文档/后台；ATTEXT `-ATTEXT`；FLATSHOT 精确直线边/DXF 完整块定义；3DALIGN 1/2 点与缩放形式；BEDIT 对话框/独立编辑空间；VIEW* 命令 mechanical-only（插件 ownership 镜像未同步，暂共享基座）。

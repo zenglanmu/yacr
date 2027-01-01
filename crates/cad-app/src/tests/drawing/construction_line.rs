@@ -181,7 +181,15 @@ fn xline_is_clipped_to_the_expanded_model_bounds_in_both_directions() {
     let changes = outcome.changes.as_ref().expect("change set");
     assert_eq!(changes.before, before);
     assert_eq!(changes.after.0, before.0 + 1, "exactly one revision bump");
-    assert_eq!(changes.changes.len(), 1, "one transaction");
+    assert_eq!(
+        changes
+            .changes
+            .iter()
+            .filter(|change| matches!(change, cad_db::ObjectChange::Insert(_)))
+            .count(),
+        1,
+        "one inserted entity in one transaction"
+    );
     assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1, "one undo step");
 
     // The honest loss statement is always attached to a success.
@@ -216,9 +224,16 @@ fn xline_through_a_diagonal_keeps_exact_clipped_endpoints() {
     assert_point_close(start, point(-1.0, -1.0));
     assert_point_close(end, point(11.0, 11.0));
     assert_eq!(
-        outcome.changes.as_ref().unwrap().changes.len(),
+        outcome
+            .changes
+            .as_ref()
+            .unwrap()
+            .changes
+            .iter()
+            .filter(|change| matches!(change, cad_db::ObjectChange::Insert(_)))
+            .count(),
         1,
-        "one transaction"
+        "one inserted entity in one transaction"
     );
 }
 

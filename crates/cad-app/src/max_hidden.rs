@@ -275,7 +275,11 @@ fn hidden_pass(
     }
     let classifier =
         with_classifier.then(|| hlr::CurveOccluders::new(&axes, &scene.triangles, extent));
-    Ok((HiddenLines { visible, hidden }, classifier))
+    Ok((
+        HiddenLines { visible, hidden },
+        classifier,
+        scene.edges,
+    ))
 }
 
 /// The HLR frame for one accepted `HIDDEN` direction. The six axis-aligned

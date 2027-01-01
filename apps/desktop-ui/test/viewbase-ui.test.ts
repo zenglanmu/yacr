@@ -4,7 +4,7 @@
 //
 // The commands were already real router commands (Rounds 60/61) but had no
 // catalog row, ribbon row, Help entry or `draw.kind.*` i18n key. This suite pins
-// the wiring: one catalog row each, bilingual label + hint, mechanical-only
+// the wiring: one catalog row each, bilingual label + hint, shared base
 // ownership, the VIEWBASE one-object minimum, the document-scoped start-page
 // gates, the typed command builders and the panel dispatch path.
 import test from 'node:test';
@@ -107,18 +107,17 @@ test('the five model-document view commands are catalogued exactly once with bil
   }
 });
 
-test('the five model-document view commands are mechanical-only', () => {
+test('the five model-document view commands stay shared base commands', () => {
   for (const [id] of ROWS) {
-    assert.deepEqual([...commandOwnerDomains(id)], ['mechanical'], id);
-    assert.deepEqual([...commandOwnerDomains(id.toLowerCase())], ['mechanical'], `${id} case-insensitive`);
-    assert.equal(commandAllowedInDomain(id, 'mechanical'), true, id);
-    for (const domain of ['cad2d', 'bim', 'concept']) {
-      assert.equal(commandAllowedInDomain(id, domain), false, `${id} in ${domain}`);
+    assert.deepEqual([...commandOwnerDomains(id)], [], `${id} has no exclusive domain owner`);
+    assert.deepEqual([...commandOwnerDomains(id.toLowerCase())], [], `${id} case-insensitive`);
+    for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+      assert.equal(commandAllowedInDomain(id, domain), true, `${id} in ${domain}`);
     }
   }
-  // The selector form resolves by its base name, like `DRAWVIEW FRONT`.
-  assert.deepEqual([...commandOwnerDomains('VIEWBASE FRONT')], ['mechanical']);
-  assert.deepEqual([...commandOwnerDomains('VIEWSECTION 0 0 10 0')], ['mechanical']);
+  // The selector form resolves by its base name.
+  assert.deepEqual([...commandOwnerDomains('VIEWBASE FRONT')], []);
+  assert.deepEqual([...commandOwnerDomains('VIEWSECTION 0 0 10 0')], []);
 });
 
 test('VIEWBASE needs one selected object; the other four take no selection minimum', () => {
@@ -149,9 +148,11 @@ test('the model views need an open drawing; VIEWPROJ/VIEWUPDATE/VIEWDETAIL/VIEWS
     assert.equal(startPage.kind, 'unavailable', `${line} on the start page`);
     assert.equal(startPage.reasonKey, NO_DOCUMENT_KEY, line);
     for (const domain of ['cad2d', 'bim', 'concept']) {
-      const refused = admitCommandText(line, { status: DOC, domain });
-      assert.equal(refused.kind, 'unsupported', `${line} in ${domain}`);
-      assert.equal(refused.reasonKey, 'command.domain', `${line} in ${domain}`);
+      // The model-document views stay shared base commands, so other domains
+      // admit the typed line too (the mechanical ribbon only places the UI).
+      const shared = admitCommandText(line, { status: DOC, domain });
+      assert.equal(shared.kind, 'admitted', `${line} in ${domain}`);
+      assert.equal(shared.reasonKey, null, `${line} in ${domain}`);
     }
   }
 });

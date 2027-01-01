@@ -38,7 +38,7 @@ pub(crate) use align_payload::{
     mleaderedit_removes_one_line_and_refuses_to_empty_a_root, tolerance_payload, two_root_leader,
 };
 pub(crate) use p3::{
-    app_with, approx, execute, has_segment, leader, leader_of, line,
+    app_with, app_with_paper_layout, approx, execute, has_segment, leader, leader_of, line,
     mledit_break_refuses_non_parallel_lines_and_a_band_outside_them,
     mledit_break_removes_the_band_from_two_parallel_lines, mledit_cleanup_refuses_parallel_lines,
     mledit_close_is_a_named_no_op_when_the_lines_already_meet,

@@ -1949,7 +1949,7 @@
   "draw.kind.dashwblock": "Write block, command line (-WBLOCK)",
   "draw.kind.dashwblock.hint": "WBLOCK typed form writes to a standalone .dxf or .dwg file: WBLOCK <block-name> <path> (one block definition), WBLOCK * <path> (the whole drawing) or WBLOCK SELECT <path> (the current selection). The interactive prompts are not available; DWG output is experimental and lossy.",
   "draw.kind.bsave": "Save block (BSAVE)",
-  "draw.kind.bsave.hint": "BSAVE writes the working set back into the block definition in one transaction / one undo step and rebuilds the working copies; the block editor stays open. With no active block edit it is refused (bsave.no_session); no change is a no-op (bsave.unchanged); no dialog.",
+  "draw.kind.bsave.hint": "BSAVE writes the working set back into the block definition in one transaction / one undo step and rebuilds the working copies; the block editor stays open. With no active block edit it is refused (bsave.no_session); an unchanged block writes nothing (bsave.unchanged); no dialog.",
   "draw.kind.bsaveas": "Save block as (BSAVEAS)",
   "draw.kind.bsaveas.hint": "BSAVEAS <new-name> saves the working set as a new block definition in one transaction / one undo step (new block id; the original block is unchanged) and switches the editor to the new block. Duplicate names are refused (bsaveas.name_exists), invalid names (bsaveas.invalid_name), no session (bsaveas.no_session); no dialog; the new block carries no dynamic-visibility descriptor.",
   "draw.kind.chspace": "Change space (CHSPACE)",

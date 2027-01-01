@@ -792,7 +792,7 @@ pub(crate) fn mleaderalign_options_reuse_the_selection_and_addressability_refusa
         p3(29.0, 5.0, 0.0),
     );
     paper.space = SpaceId::Paper(LayoutId(1));
-    let (mut app, mut session) = app_with(vec![
+    let (mut app, mut session) = app_with_paper_layout(vec![
         leader(
             1,
             "A",

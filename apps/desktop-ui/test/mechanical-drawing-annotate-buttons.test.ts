@@ -311,7 +311,7 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
       `${id} still carries the same action token`,
     );
   }
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 181, 'the Help entry count grows by the stacked-balloon row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 186, 'the Help entry count grows by the stacked-balloon row');
 
   const en = await readCatalog('en') as Record<string, string>;
   const zh = await readCatalog('zh-CN') as Record<string, string>;

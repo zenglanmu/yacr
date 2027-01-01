@@ -277,7 +277,11 @@ pub(crate) fn bsave_undo_restores_the_pre_save_state_and_drops_the_session() {
     save_block(&mut app, &mut session).expect("BSAVE");
     let active = session.block_edit.active().expect("active").clone();
     let new_copies: Vec<EntityId> = active.clone_of.keys().copied().collect();
-    assert_eq!(new_copies.len(), 2);
+    assert_eq!(
+        new_copies.len(),
+        3,
+        "one rebuilt working copy per saved member (two original members + adopted line)"
+    );
 
     execute(
         &mut app,
@@ -349,14 +353,19 @@ pub(crate) fn bsave_undo_restores_the_pre_save_state_and_drops_the_session() {
     let drawing = drawing_of(&app);
     assert_eq!(
         drawing.block(BlockId(1)).unwrap().entities,
-        vec![EntityId(100), EntityId(new_id)]
+        vec![EntityId(100), EntityId(101), EntityId(new_id)],
+        "redo restores the saved definition (two members + adopted line)"
     );
     for copy in &new_copies {
         assert_eq!(drawing.entity(*copy).unwrap().space, SpaceId::Model);
     }
     assert!(drawing.entity(EntityId(clones[0])).is_none());
     assert!(drawing.entity(EntityId(new_id)).unwrap().space == SpaceId::Block(BlockId(1)));
-    assert_eq!(model_count(&app), 4);
+    assert_eq!(
+        model_count(&app),
+        5,
+        "INSERT + host line + three rebuilt working copies"
+    );
     assert!(!session.block_edit.is_active());
 }
 

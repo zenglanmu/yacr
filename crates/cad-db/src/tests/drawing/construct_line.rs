@@ -248,8 +248,15 @@ pub(crate) fn transform_entity_moves_the_base_and_turns_the_direction_with_the_g
     );
     match &db.entity(EntityId(1)).unwrap().geometry {
         SemanticGeometry::Line { start, end } => {
-            assert!((start.x).abs() < 1e-9 && (start.y - 1.0).abs() < 1e-9);
-            assert!((end.x + 1.0).abs() < 1e-9 && (end.y - 1.0).abs() < 1e-9);
+            // The fixture display segment (-10,0)-(10,0) rotates by +90° about Z.
+            assert!(
+                (start.x).abs() < 1e-9 && (start.y + 10.0).abs() < 1e-9,
+                "{start:?}"
+            );
+            assert!(
+                (end.x).abs() < 1e-9 && (end.y - 10.0).abs() < 1e-9,
+                "{end:?}"
+            );
         }
         other => panic!("expected a line, got {other:?}"),
     }

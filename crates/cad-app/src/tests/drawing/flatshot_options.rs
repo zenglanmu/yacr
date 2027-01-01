@@ -243,8 +243,8 @@ fn flatshot_export_writes_bounded_dxf_without_modifying_the_drawing() {
     assert!(text.contains("  2\r\nTABLES\r\n"));
     assert!(text.contains("  2\r\nLTYPE\r\n"));
     assert!(text.contains("  2\r\nDASHED\r\n"));
-    assert!(text.contains("  49\r\n0.5\r\n"));
-    assert!(text.contains("  49\r\n-0.25\r\n"));
+    assert!(text.contains(" 49\r\n0.5\r\n"));
+    assert!(text.contains(" 49\r\n-0.25\r\n"));
     assert!(text.contains("  2\r\nFLATSHOT_VISIBLE\r\n"));
     assert!(text.contains("  2\r\nFLATSHOT_HIDDEN\r\n"));
     assert!(text.contains("  2\r\nENTITIES\r\n"));
