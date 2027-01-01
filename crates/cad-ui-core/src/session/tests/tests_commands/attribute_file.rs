@@ -26,3 +26,4 @@ use cad_host::HostResources;
 use cad_platform::NamedFileError;
 include!("attin_csv.rs");
 include!("attin_refuses.rs");
+include!("attext_extract.rs");

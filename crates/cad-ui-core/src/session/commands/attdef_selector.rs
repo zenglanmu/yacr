@@ -1,4 +1,3 @@
-
 pub const ATTDEF_SELECTOR: &str = "ATTDEF";
 pub const DASH_ATTDEF_SELECTOR: &str = "-ATTDEF";
 pub const ATTEDIT_SELECTOR: &str = "ATTEDIT";
@@ -18,3 +17,12 @@ pub const ATTDISP_SELECTOR: &str = "ATTDISP";
 pub const ATTOUT_SELECTOR: &str = "ATTOUT";
 /// `ATTIN <path.csv>`: import attribute values from one CSV file.
 pub const ATTIN_SELECTOR: &str = "ATTIN";
+/// `ATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`: classic attribute
+/// extraction to a user-named file (read-only, Viewer-legal).
+pub const ATTEXT_SELECTOR: &str = "ATTEXT";
+/// `-EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`: the command-line
+/// spelling of the same extraction lane (typed only; bare form is refused).
+pub const DASH_EATTEXT_SELECTOR: &str = "-EATTEXT";
+/// `EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`: the enhanced extraction
+/// spelling (typed only; no dialog exists in this build).
+pub const EATTEXT_SELECTOR: &str = "EATTEXT";

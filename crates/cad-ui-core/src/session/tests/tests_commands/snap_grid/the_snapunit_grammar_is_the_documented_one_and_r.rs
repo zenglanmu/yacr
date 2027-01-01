@@ -298,6 +298,12 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // missing from this golden list until the 2026-12-06 audit.
             "ATTOUT",
             "ATTIN",
+            // Classic attribute extraction (`ATTEXT` / `-EATTEXT` / `EATTEXT`):
+            // typed file lane, read-only; `-ATTEXT` stays a named refusal and
+            // is deliberately absent.
+            "ATTEXT",
+            "-EATTEXT",
+            "EATTEXT",
             // The dimension argument forms.
             "DIMSPACE",
             "STYLE",

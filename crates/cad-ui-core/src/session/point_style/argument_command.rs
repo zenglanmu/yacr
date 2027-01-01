@@ -108,7 +108,10 @@ impl CadSession {
             | super::super::commands::BATTMAN_SELECTOR
             | super::super::commands::ATTDISP_SELECTOR
             | super::super::commands::ATTOUT_SELECTOR
-            | super::super::commands::ATTIN_SELECTOR => {
+            | super::super::commands::ATTIN_SELECTOR
+            | super::super::commands::ATTEXT_SELECTOR
+            | super::super::commands::DASH_EATTEXT_SELECTOR
+            | super::super::commands::EATTEXT_SELECTOR => {
                 self.attribute_argument(selector, argument, text)
             }
             // `-LAYER NEW …` / `MAKE` / `ON` … : the command-line layer editor's

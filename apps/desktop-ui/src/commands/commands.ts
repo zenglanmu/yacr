@@ -239,11 +239,11 @@ export function admitCommandText(text: unknown, { status = null, pending = false
   if (DOCUMENT_SCOPED_COMMANDS.includes(id) && status.documentLabel === null) {
     return { kind: 'unavailable', command, reasonKey: NO_DOCUMENT_KEY };
   }
-  // A selector whose typed tail is its **only** form (`ATTOUT`/`ATTIN`) has no
-  // bare command: the host's bare fallback is a named Wave-5 refusal, so answer
-  // the shared key instead of forwarding a line that can only be refused. This
-  // runs after the document check so the start page still says a drawing must be
-  // open first.
+  // A selector whose typed tail is its **only** form (`ATTOUT`/`ATTIN` and the
+  // `ATTEXT`/`-EATTEXT`/`EATTEXT` extraction spellings) has no bare command:
+  // the host's bare fallback is a stable named refusal, so answer the shared key
+  // instead of forwarding a line that can only be refused. This runs after the
+  // document check so the start page still says a drawing must be open first.
   if (argument === null && ARGUMENT_COMMANDS[id]?.requiresArgument) {
     return { kind: 'unsupported', command, reasonKey: 'command.unsupported' };
   }

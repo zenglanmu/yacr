@@ -29,6 +29,9 @@
 //!   `BATTMAN REMOVE <block> <tag>`, `BATTMAN APPLY <block>` and
 //!   `BATTMAN SETTINGS APPLY ON|OFF`
 //! * `ATTDISP NORMAL|ON|OFF`
+//! * `ATTEXT` / `-EATTEXT` / `EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`
+//!   (classic extraction to a file; grammar, template parser and CDF/SDF
+//!   writers in `attribute_extract`)
 //!
 //! Blocks, tags and values may be double-quoted when they contain whitespace;
 //! an unbalanced quote is outside the grammar.
@@ -43,6 +46,7 @@ use cad_domain::{AttributeFlags, Point3, TextAlignH, TextAlignV};
 include!("attdef_selector.rs");
 
 mod attribute_csv;
+mod attribute_extract;
 include!("parse_attribute.rs");
 include!("parse_attribute_display.rs");
 

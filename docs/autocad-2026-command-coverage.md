@@ -84,8 +84,8 @@
 > 接线为真实文件通道——RFC4180 CSV（`block,entity,tag,value`），经宿主 `write_named_file`/`read_named_file`；
 > `ATTOUT` 只读、Viewer-legal，`ATTIN` 整文件校验后用一个事务应用（一次修订/一步撤销），未知实体/块/tag、
 > 重复行与坏文件写前拒绝；无文件系统按 `unsupported-runtime: attout`/`attin` 拒绝。只接受 `.csv`、
-> 不生成 AutoCAD 提取模板、不特判 `constant` 标记，故两者仍为**部分实现**；`ATTEXT`/`-ATTEXT`/`EATTEXT`/
-> `-EATTEXT` 保持具名拒绝。`cad_orbit` 新增可选 `phase begin/update/end`：ViewCube 拖拽结束即收口一次
+> 不生成 AutoCAD 提取模板、不特判 `constant` 标记，故两者仍为**部分实现**；`ATTEXT`/`EATTEXT`/
+> `-EATTEXT` 已于 2027-01-01 接线为真实提取（见下方增补），`-ATTEXT` 保持具名拒绝。`cad_orbit` 新增可选 `phase begin/update/end`：ViewCube 拖拽结束即收口一次
 > 导航历史段（`VIEWBACK`/`VIEWFORWARD`），未知 phase 按 `orbit.unknown_phase` 拒绝；pinch 仍无 phase。
 > 证据仅 Linux Rust/前端契约，GUI/GPU/像素/真机与其它载体 NOT VERIFIED。
 
@@ -100,6 +100,19 @@
 > 离散 `ZOOM<factor>`/`ZOOMIN`/`ZOOMOUT` 仍各记一段。剩余边界：无 `phase` 的 pinch（旧前端、Linux GTK
 > 原生触控板 `NativePinch`）仍不记历史。证据仅 Linux Rust/前端契约，GUI/GPU/像素/真机与其它载体
 > NOT VERIFIED。
+
+> **2027-01-01 增补（经典属性提取 `ATTEXT` / `-EATTEXT` / `EATTEXT`，计数不变）**：`ATTEXT <path>
+> [CDF|SDF|DXF] [TEMPLATE <path>]`、`-EATTEXT` 与 `EATTEXT` 由具名拒绝变为真实只读提取（Viewer-legal，
+> 无事务/无修订/无 undo）：从预选顶层 `INSERT` 提取已存属性值，经宿主 `write_named_file` 写输出文件、
+> 模板经宿主 `read_named_file` 读取，无文件系统按 `unsupported-runtime: attext` 拒绝。无模板 CDF 复用
+> ATTOUT 的 `block,entity,tag,value` RFC4180 CSV（本仓有界扩展）；带 `TEMPLATE` 的 CDF/SDF 用官方
+> 模板行 `field_name Cwww000|Nwwwddd`（每 INSERT 一条记录，C 字段单引号且左对齐空格填充，N 字段按
+> 小数位且右对齐，缺 tag 按字段类型填空格或零），模板字段按模板顺序输出；`DXF` 按
+> `attext.dxf_unsupported` 拒绝，SDF 无模板按 `attext.template_required`，坏模板/缺值/超宽/坏路径/
+> 选择规则/写失败均按 `attext.*` 写前拒绝零写入。仅属性 tag 模板字段（`BL:` 字段与 `C:QUOTE`/
+> `C:DELIM` 指令未实现）；不特判 `constant`；无对话框/交互提示。`-ATTEXT` 保持
+> `-attext.unsupported` 具名拒绝。三者仍为**部分实现**（有界），计数不变（289 完整 + 691 部分 /
+> 980 已实现）。证据仅 Linux Rust/前端契约；GUI/GPU/像素/真机与其它载体 NOT VERIFIED。
 
 ## 状态口径
 
@@ -481,7 +494,7 @@
 | `-ATTACH` | 部分实现 | 具名拒绝（`-attach.unsupported`）：不附着外部参照或底图；命令行拼写。 |
 | `-ATTDEF` | 完整实现 | `ATTDEF` 的命令行拼写，同一实现（含 `WIDTH`/`WRAP`/`OBLIQUE`/`LOCK`/`ANNOTATIVE` 语法；bare 对话框为 `ATTDEF`）。 |
 | `-ATTEDIT` | 完整实现 | `ATTEDIT` 的命令行拼写，作用于该块全部 INSERT。 |
-| `-ATTEXT` | 部分实现 | 具名拒绝（`-attext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
+| `-ATTEXT` | 部分实现 | 具名拒绝（`-attext.unsupported`）：本构建的经典提取走 `ATTEXT` / `-EATTEXT` / `EATTEXT` typed 行；`-ATTEXT` 保持具名拒绝（本构建不提供 `-ATTEXT` 的 typed 语法，避免第二条提取路径）。 |
 | `-BCPARAMETER` | 部分实现 | 具名拒绝（`-bcparameter.unsupported`）：本构建无动态块参数模型；命令行拼写。 |
 | `-BEDIT` | 部分实现 | 具名拒绝（`-bedit.unsupported`）：本构建无块编辑器；命令行拼写。 |
 | `-BLOCK` | 已实现 | `BLOCK` 的命令行拼写；同一实现/写入路径。 |
@@ -498,7 +511,7 @@
 | `-DIMINSPECT` | 部分实现 | 具名拒绝（`-diminspect.unsupported`）：同一具名拒绝的命令行拼写。 |
 | `-DIMSTYLE` | 完整实现 | `DIMSTYLE` 的命令行拼写：同一解析器与同一处理器，七个选项（`LIST`/`CURRENT`/`SET`/`NEW`/`MODIFY`/`RENAME`/`DELETE`）逐项测试证明无第二条路径 |
 | `-DWFATTACH` | 部分实现 | 具名拒绝（`-dwfattach.unsupported: this build has no DWF/DWFx underlay or export model`）。 |
-| `-EATTEXT` | 部分实现 | 具名拒绝（`-eatttext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
+| `-EATTEXT` | 部分实现 | `ATTEXT` 的命令行拼写：`-EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`，同一提取语法/格式/写入路径与 `attext.*` 拒绝码；只读、Viewer-legal；裸命令走稳定 `-eatttext.needs_path` 回退。边界同 `ATTEXT`（无 DXF、仅属性 tag 模板字段、无对话框）。 |
 | `-ETRANSMIT` | 部分实现 | 具名拒绝（`-etransmit.unsupported`）：本构建无 eTransmit/zip 打包模型；命令行拼写。 |
 | `-EXPORT` | 部分实现 | 具名拒绝（`-export.unsupported`）：请用 PLOT/EXPORT；本构建只有一条矢量导出路径；命令行拼写。 |
 | `-FIND` | 完整实现 | `-FIND <needle>`：与 `FIND` 同一遍历与匹配实现（模型空间 + 全部图纸布局，按画出来的文本）；比较方式读取会话 `FINDMATCH`（默认 OFF = ASCII 不区分大小写，ON = 区分大小写）；只报告、不写库 |
@@ -631,7 +644,7 @@
 | `ATTDEF` | 完整实现 | 定义作为块成员创建（tag/prompt/default/flags/order/text placement；语法已接 `WIDTH`/`WRAP`/`OBLIQUE`/`LOCK`/`ANNOTATIVE`/`STYLE`/`JUSTIFY`）；裸 `ATTDEF` 打开 Attribute Definition 对话框（Lock position/Annotative/Width factor/Oblique/Boundary width/Justification（`JUSTIFY`）/Text style（`STYLE`）真实，未知样式按名拒绝；`Multiple lines`/`Pick point`/`Help` 仍 pending）；connector 把 DXF group 70 锁位与 R2007+ group 280 `lock_position` 分开读写并合并到域 `locked_position`（往返测试） |
 | `ATTDISP` | 完整实现 | Normal/On/Off 显示模式；值由实例展开绘制（constant 恒显），不写库/不升修订；出图用 Normal。 |
 | `ATTEDIT` | 完整实现 | 单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝；一条事务。 |
-| `ATTEXT` | 部分实现 | 具名拒绝（`attext.unsupported`）：属性提取到模板/文件未实现（原因串原文 `attribute extraction to a template/file is not implemented`；属性模型已存在，提取未实现）。 |
+| `ATTEXT` | 部分实现 | `ATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`：从预选顶层 `INSERT` 提取已存属性值到用户命名文件（经宿主 `write_named_file`；模板经宿主 `read_named_file`），只读、Viewer-legal（无事务/无修订/无 undo）。无模板 CDF 输出与 `ATTOUT` 相同的 `block,entity,tag,value` RFC4180 CSV（本仓有界扩展）；带 `TEMPLATE` 的 CDF/SDF 按官方模板行 `field_name Cwww000|Nwwwddd` 每 INSERT 一条记录（C 字段单引号/左对齐空格填充，N 字段按小数位/右对齐；缺 tag 按字段类型填空格或零），字段按模板顺序。`DXF` 按 `attext.dxf_unsupported`、SDF 无模板按 `attext.template_required`、坏模板 `attext.template`、缺值/引号/换行 `attext.value`、SDF 超宽 `attext.width`、无选择/非 INSERT/无值 `attext.no_selection`/`attext.not_insert`/`attext.empty`、坏参数 `attext.argument`/`attext.path`、读失败 `attext.template_read_failed`、写失败 `attext.write_failed` 均写前拒绝零写入；无文件系统 `unsupported-runtime: attext`。边界：仅属性 tag 模板字段（`BL:` 字段与 `C:QUOTE`/`C:DELIM` 按 `attext.template` 拒绝）；不特判 `constant`；无对话框。 |
 | `ATTIN` | 部分实现 | `ATTIN <path.csv>`：经宿主 `read_named_file` 读 RFC4180 CSV（表头 `block,entity,tag,value`），整文件先校验（表头/重复/实体/块名/tag），再以一个 `AttributeCommand::Import` 事务应用全部值（一次修订/一步撤销）；未知实体/块/tag、重复行、坏文件写前拒绝；无文件系统 `unsupported-runtime: attin` | 只写 `INSERT` 上已存在的值 tag（缺 tag 不物化）；不特判 `constant` 标记；只接受 `.csv`（AutoCAD `.txt` 拼写按 `attin.path` 拒绝）；无对话框 |
 | `ATTIPEDIT` | 完整实现 | 单选 INSERT 的值编辑。 |
 | `ATTOUT` | 部分实现 | `ATTOUT <path.csv>`：导出预选顶层 `INSERT` 的全部块属性为 RFC4180 CSV（表头 `block,entity,tag,value`，entity 为十进制实体 id）；经宿主 `write_named_file` 写盘，只读、Viewer-legal；无选择/非 INSERT/无属性/坏路径具名拒绝；无文件系统 `unsupported-runtime: attout` | 只接受 `.csv`（AutoCAD `.txt` 拼写按 `attout.path` 拒绝）；不生成 AutoCAD 属性提取模板格式；无对话框 |
@@ -861,7 +874,7 @@
 | `DWGPROPS` | 完整实现 | 报告文档 id/修订/实体数 + 标题/作者/主题/关键字/注释/自定义属性；`DWGPROPS <field> <text>` / `CUSTOM <name> <text>` 写 `document.json` → `variables.metadata`，空值清除，一条 revision / header-only `ChangeSet` / 无 undo patch；`.ymodel` 快照往返有契约；无对话框（全局范围），DXF/DWG 导出器不携带摘要信息。 |
 | `DXBIN` | 部分实现 | 具名拒绝（`dxbin.unsupported: DXB import is not implemented`）。 |
 | `EATTEDIT` | 完整实现 | 多选 INSERT 的值 + 块局部位置/字高/旋转/样式/对正/宽度因子/倾斜/换行/注释性/图层/颜色/线型/线宽编辑（`STYLE`/`JUSTIFY`/`WIDTH`/`OBLIQUE`/`WRAP`/`ANNOTATIVE ON\|OFF`/`LAYER`/`COLOR`/`LINETYPE`/`LINEWEIGHT`）；`locked_position` 只拒绝位置覆盖（其它仍可编辑），值层锁定 `attribute.layer_locked`、未知样式/对正拒绝；一条事务/一步撤销；Enhanced Attribute Editor 的 Attribute/Text Options/Properties 三页签真实（第九十六轮），Apply/OK 提交同一 typed `EATTEDIT` 行；pending：`Select block`、`Backwards`/`Upside down`（无字段）、`Plot style`、`Help`。 |
-| `EATTEXT` | 部分实现 | 具名拒绝（`eatttext.unsupported`）：属性提取到模板/文件未实现（属性模型已存在，提取未实现）。 |
+| `EATTEXT` | 部分实现 | `EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`：与 `ATTEXT` 同一提取实现与 `attext.*` 拒绝码（CDF/SDF 真实，DXF 按名拒绝）；只读、Viewer-legal；无提取向导对话框；裸命令走稳定 `eatttext.needs_path` 回退。 |
 | `EDGE` | 部分实现 | 具名拒绝（`edge.unsupported: no 3D face-edge visibility model`）。 |
 | `EDGESURF` | 部分实现 | 具名拒绝（`edgesurf.unsupported: 3D mesh surfaces are not modeled`）。 |
 | `EDITSHOT` | 部分实现 | 具名拒绝（`editshot.unsupported: this build has no ShowMotion named-view/motion model`）。 |
@@ -1541,8 +1554,8 @@
 | 82 | `ATTDISP` | 完整实现 | Controls the visibility overrides for all block attributes in a drawing. | 完整实现：Normal/On/Off 显示模式；值由实例展开绘制（constant 恒显），不写库/不升修订；出图用 Normal。 |
 | 83 | `-ATTEDIT` | 完整实现 | At the Command prompt, changes attribute information in a block. | 完整实现：`ATTEDIT` 的命令行拼写，作用于该块全部 INSERT。 |
 | 84 | `ATTEDIT` | 完整实现 | Changes attribute information in a block. | 完整实现：单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝；一条事务。 |
-| 85 | `-ATTEXT` | 部分实现 | From the Command prompt, extracts attribute data, informational text associated with a block, into a file. | 具名拒绝（`-attext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
-| 86 | `ATTEXT` | 部分实现 | Extracts attribute data, informational text associated with a block, into a file. | 具名拒绝（`attext.unsupported`）：属性提取到模板/文件未实现（原因串原文 `attribute extraction to a template/file is not implemented`）。 |
+| 85 | `-ATTEXT` | 部分实现 | From the Command prompt, extracts attribute data, informational text associated with a block, into a file. | 具名拒绝（`-attext.unsupported`）：经典提取走 `ATTEXT`/`-EATTEXT`/`EATTEXT` typed 行；`-ATTEXT` 保持具名拒绝。 |
+| 86 | `ATTEXT` | 部分实现 | Extracts attribute data, informational text associated with a block, into a file. | `ATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`：预选顶层 INSERT 已存属性值→文件（宿主 `write_named_file`；模板 `read_named_file`）；无模板 CDF 复用 ATTOUT 值 CSV；带模板 CDF/SDF 按官方 `field_name Cwww000|Nwwwddd` 每 INSERT 一条记录（缺 tag 填空格/零，C 左对齐、N 右对齐）；只读、Viewer-legal；DXF 按 `attext.dxf_unsupported`；坏模板/缺值/超宽/坏路径/选择规则按名写前拒绝；无文件系统 `unsupported-runtime: attext`；无对话框。 |
 | 87 | `ATTIN` | 部分实现 | Imports block attribute values from an external, tab-delimited ASCII file. | `ATTIN <path.csv>`：经宿主 `read_named_file` 读 RFC4180 CSV（表头 `block,entity,tag,value`），整文件校验后一个事务应用全部值；未知实体/块/tag、重复行、坏文件写前拒绝；只写已存在值 tag、不特判 constant、只接受 `.csv`；无文件系统 `unsupported-runtime: attin`；无对话框。 |
 | 88 | `ATTIPEDIT` | 完整实现 | Changes the textual content of an attribute within a block. | 完整实现：单选 INSERT 的值编辑。 |
 | 89 | `ATTOUT` | 部分实现 | Exports block attribute values to an external file in tab-delimited ASCII format. | `ATTOUT <path.csv>`：导出预选顶层 `INSERT` 的全部属性为 RFC4180 CSV（`block,entity,tag,value`）；经宿主 `write_named_file` 写盘，只读、Viewer-legal；无选择/非 INSERT/无属性/坏路径具名拒绝；只接受 `.csv`、不生成 AutoCAD 提取模板；无文件系统 `unsupported-runtime: attout`；无对话框。 |
@@ -1788,8 +1801,8 @@
 | 329 | `DWGPROPS` | 完整实现 | Sets and displays the file properties of the current drawing. | 报告文档 id/修订/实体数 + 标题/作者/主题/关键字/注释/自定义属性；`DWGPROPS <field> <text>` / `CUSTOM <name> <text>` 写 `document.json` → `variables.metadata`，空值清除，一条 revision / header-only `ChangeSet` / 无 undo patch；`.ymodel` 快照往返有契约；无对话框（全局范围），DXF/DWG 导出器不携带摘要信息。 |
 | 330 | `DXBIN` | 部分实现 | Imports an AutoCAD DXB (drawing interchange binary) file. | 具名拒绝（`dxbin.unsupported: DXB import is not implemented`）。 |
 | 331 | `EATTEDIT` | 完整实现 | Edits attributes in a block reference. | 完整实现：多选 INSERT 的值 + 位置/字高/旋转/样式/对正/宽度因子/倾斜/换行/注释性/图层/颜色/线型/线宽编辑；`locked_position` 只拒绝位置覆盖；一条事务/一步撤销；Enhanced Attribute Editor 的 Attribute/Text Options/Properties 三页签真实（第九十六轮）；pending：Select block/Backwards/Upside down/Plot style/Help。 |
-| 332 | `-EATTEXT` | 部分实现 | From the Command line, extracts data as specified in an existing attribute extraction template (BLK) file or data extraction (DXE or DXEX) file. | 具名拒绝（`-eatttext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
-| 333 | `EATTEXT` | 部分实现 | Exports block attribute information to a table or to an external file. | 具名拒绝（`eatttext.unsupported`）：属性提取到模板/文件未实现（属性模型已存在，提取未实现）。 |
+| 332 | `-EATTEXT` | 部分实现 | From the Command line, extracts data as specified in an existing attribute extraction template (BLK) file or data extraction (DXE or DXEX) file. | `-EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`：`ATTEXT` 命令行拼写，同一实现/拒绝码；只读、Viewer-legal；裸命令 `-eatttext.needs_path`。 |
+| 333 | `EATTEXT` | 部分实现 | Exports block attribute information to a table or to an external file. | `EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`：与 ATTEXT 同一实现（CDF/SDF 真实、DXF 按名拒绝）；只读、Viewer-legal；无提取向导/表输出；裸命令 `eatttext.needs_path`。 |
 | 334 | `EDGE` | 部分实现 | Changes the visibility of 3D face edges. | 具名拒绝（`edge.unsupported: no 3D face-edge visibility model`）。 |
 | 335 | `EDGESURF` | 部分实现 | Creates a mesh between four contiguous edges or curves. | 具名拒绝（`edgesurf.unsupported: 3D mesh surfaces are not modeled`）。 |
 | 336 | `EDITSHOT` | 部分实现 | Edits a saved named view with or without motion. | 具名拒绝（`editshot.unsupported: this build has no ShowMotion named-view/motion model`）。 |

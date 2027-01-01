@@ -4,9 +4,10 @@
 // one **session token** (ATTDISP), three **read-only reports** (BATTMAN,
 // BATTORDER, -XREF), three **chrome-local xref panel words** (XREF,
 // EXTERNALREFERENCES, EXTERNALREFERENCESCLOSE),
-// eleven **real attribute commands** (ATTDEF through GATTE plus the typed
-// ATTOUT/ATTIN CSV file lanes), eleven **named refusals** (ATTEXT/EATTEXT and
-// XDATA/xref attachment) and one **chrome-local classic panel** (CLASSICXREF)
+// fourteen **real attribute commands** (ATTDEF through GATTE, the typed
+// ATTOUT/ATTIN CSV file lanes and the typed ATTEXT/-EATTEXT/EATTEXT extraction
+// lanes), eight **named refusals** (-ATTEXT and XDATA/xref attachment) and one
+// **chrome-local classic panel** (CLASSICXREF)
 // beside the three References panel words above. The Rust lane is the behaviour
 // authority; this suite pins only the user-facing
 // surface: one
@@ -35,16 +36,18 @@ const XREF_PANEL = ['XREF', 'EXTERNALREFERENCES', 'EXTERNALREFERENCESCLOSE'];
 
 // ADR-0055 M3: the in-drawing attribute family is real now. Each name is a
 // canonical selector; the bare form is a report/sync and the typed line writes.
-// ATTOUT/ATTIN are the file lanes: they are typed-only, so their admitted form
-// carries a `.csv` path.
+// ATTOUT/ATTIN are the CSV file lanes and ATTEXT/-EATTEXT/EATTEXT the classic
+// CDF/SDF extraction lanes: they are typed-only, so their admitted form carries
+// a path (and the extraction forms their format/template arguments).
 const ATTRIBUTE_COMMANDS = [
   'ATTDEF', '-ATTDEF', 'ATTEDIT', '-ATTEDIT', 'ATTIPEDIT', 'EATTEDIT',
   'ATTREDEF', 'ATTSYNC', 'GATTE', 'ATTOUT', 'ATTIN',
+  'ATTEXT', '-EATTEXT', 'EATTEXT',
 ];
 
-// The extraction lanes and XDATA/xref attachment remain a separate slice.
+// `-ATTEXT` and XDATA/xref attachment remain a separate slice.
 const REFUSALS = [
-  'ATTEXT', '-ATTEXT', 'EATTEXT', '-EATTEXT', 'XDATA',
+  '-ATTEXT', 'XDATA',
   'XBIND', '-XBIND', 'XATTACH', 'ATTACH', '-ATTACH', 'XOPEN',
 ];
 
@@ -53,12 +56,15 @@ const LOCAL = ['CLASSICXREF', ...XREF_PANEL];
 
 const BATCH = [...TOKEN, ...REPORTS, ...ATTRIBUTE_COMMANDS, ...REFUSALS, ...LOCAL];
 
-// `ATTOUT`/`ATTIN` are typed-only: their bare selector keeps the host's Wave-5
-// named refusal, so admission answers `command.unsupported` and the line that
-// really runs must carry the `.csv` path.
+// `ATTOUT`/`ATTIN` and the extraction spellings are typed-only: their bare
+// selector keeps a stable host refusal, so admission answers
+// `command.unsupported` and the line that really runs must carry a path.
 const TYPED_ONLY: Record<string, string> = {
   ATTOUT: 'ATTOUT values.csv',
   ATTIN: 'ATTIN values.csv',
+  ATTEXT: 'ATTEXT values.cdf',
+  '-EATTEXT': '-EATTEXT values.cdf',
+  EATTEXT: 'EATTEXT values.cdf',
 };
 
 const DOC = { documentLabel: 'drawing.dwg', loading: false };

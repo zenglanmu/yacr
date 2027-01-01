@@ -12,9 +12,10 @@ use super::commands::{
     invalid_attribute_argument_reason, parse_attribute_definition, parse_attribute_display,
     parse_attribute_edit, parse_attribute_order, parse_attribute_sync, parse_battman,
     parse_battman_settings, parse_eattedit, ATTDEF_SELECTOR, ATTDISP_SELECTOR, ATTEDIT_SELECTOR,
-    ATTIN_SELECTOR, ATTIPEDIT_SELECTOR, ATTOUT_SELECTOR, ATTREDEF_SELECTOR, ATTSYNC_SELECTOR,
-    BATTMAN_SELECTOR, BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR, DASH_ATTEDIT_SELECTOR,
-    EATTEDIT_SELECTOR, GATTE_SELECTOR,
+    ATTEXT_SELECTOR, ATTIN_SELECTOR, ATTIPEDIT_SELECTOR, ATTOUT_SELECTOR, ATTREDEF_SELECTOR,
+    ATTSYNC_SELECTOR, BATTMAN_SELECTOR, BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR,
+    DASH_ATTEDIT_SELECTOR, DASH_EATTEXT_SELECTOR, EATTEDIT_SELECTOR, EATTEXT_SELECTOR,
+    GATTE_SELECTOR,
 };
 use super::diagnostics::cad_error_text;
 use super::CadSession;
@@ -27,15 +28,26 @@ impl CadSession {
         argument: &str,
         text: &str,
     ) -> Result<(), String> {
-        // `ATTOUT`/`ATTIN` carry a **host path**, not an in-drawing payload, so
-        // they run their own read/export path (and keep the session's one
-        // command funnel for the import's write). A bare selector never reaches
-        // here: the shell admits only `SELECTOR <argument>` lines, so an empty
-        // argument keeps the application's Wave-5 fallback refusal.
-        if selector == ATTOUT_SELECTOR || selector == ATTIN_SELECTOR {
+        // `ATTOUT`/`ATTIN` and the extraction spellings carry a **host path**,
+        // not an in-drawing payload, so they run their own read/write path (and
+        // keep the session's one command funnel for the import's write).
+        // `ATTEXT`/`-EATTEXT`/`EATTEXT` share the classic extraction lane. A
+        // bare selector never reaches here: the shell admits only
+        // `SELECTOR <argument>` lines, so an empty argument keeps the
+        // application's stable bare-form refusal (`attout.unsupported` /
+        // `attin.unsupported` / `attext.needs_path`).
+        if matches!(
+            selector,
+            ATTOUT_SELECTOR
+                | ATTIN_SELECTOR
+                | ATTEXT_SELECTOR
+                | DASH_EATTEXT_SELECTOR
+                | EATTEXT_SELECTOR
+        ) {
             return match selector {
                 ATTOUT_SELECTOR => self.attout_argument(argument, text),
-                _ => self.attin_argument(argument, text),
+                ATTIN_SELECTOR => self.attin_argument(argument, text),
+                _ => self.attext_argument(selector, argument, text),
             };
         }
         let refused = || invalid_attribute_argument_reason(selector, text);

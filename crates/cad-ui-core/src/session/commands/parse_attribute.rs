@@ -2,6 +2,12 @@ pub use attribute_csv::{
     attribute_file_path_reason, parse_attribute_csv, parse_attribute_file_argument,
     write_attribute_csv, AttributeCsvError, AttributeCsvRow, ATTRIBUTE_CSV_HEADER,
 };
+pub use attribute_extract::{
+    parse_attribute_extract_template, parse_attribute_extraction_argument,
+    write_attribute_cdf_default, write_attribute_extraction, AttributeExtractField,
+    AttributeExtractFieldKind, AttributeExtractFormat, AttributeExtractInsert,
+    AttributeExtractRequest, AttributeExtractTemplate, ATTRIBUTE_EXTRACT_MAX_FIELDS,
+};
 
 /// Parse the definition grammar shared by `ATTDEF`, `-ATTDEF` and `ATTREDEF`.
 pub fn parse_attribute_definition(argument: &str) -> Option<AttributeDefinitionCommand> {
