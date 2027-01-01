@@ -24,6 +24,7 @@ import {
   clearDrawingSymbolTool,
   requestDrawingSymbolTool,
 } from '../domains/drawing/symbol-tool.ts';
+import { requestModelViewTool } from '../domains/drawing/model-view-tool.ts';
 import { openFindReplace, openSqlConsole, openTableCellFormatDialog } from './surfaces.ts';
 
 /** One real action entry per concept Default Tray panel row. */
@@ -252,6 +253,29 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // circular/rectangular/polygonal/elliptical boundary and scale; it dispatches
   // the typed `DETAILVIEW …` line.
   drawingDetail: () => focusTrayPanel('drawing.detail_panel'),
+  // Round 63: the model-document view rows show the tray and open the Model
+  // Views panel, asking it to show one tool section; the panel dispatches the
+  // typed `VIEWBASE`/`VIEWPROJ`/`VIEWUPDATE`/`VIEWDETAIL`/`VIEWSECTION` lines.
+  drawingViewBase: () => {
+    requestModelViewTool('base');
+    focusTrayPanel('drawing.model_views');
+  },
+  drawingViewProj: () => {
+    requestModelViewTool('proj');
+    focusTrayPanel('drawing.model_views');
+  },
+  drawingViewUpdate: () => {
+    requestModelViewTool('update');
+    focusTrayPanel('drawing.model_views');
+  },
+  drawingViewDetail: () => {
+    requestModelViewTool('detail');
+    focusTrayPanel('drawing.model_views');
+  },
+  drawingViewSection: () => {
+    requestModelViewTool('section');
+    focusTrayPanel('drawing.model_views');
+  },
   // The drawing View Palette (Insert > Model View and the Drawing tab): show the
   // tray and open the standard-view panel, which dispatches `DRAWVIEW`.
   viewPalette: () => focusTrayPanel('drawing.view_palette'),

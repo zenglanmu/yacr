@@ -170,13 +170,13 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const explicit = source.filter(entry => entry.explicitHint);
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
-  assert.equal(explicit.length, 38, '38 first rows carry their own hintKey');
+  assert.equal(explicit.length, 43, '43 first rows carry their own hintKey');
   assert.equal(candidates.length, 143, '143 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 10, 'the catalog actually carries ten of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
-    48,
-    'the visible hint rows grow from 38 explicit hints to 48 (38 + 10 fallback)',
+    53,
+    'the visible hint rows grow from 43 explicit hints to 53 (43 + 10 fallback)',
   );
   assert.equal(
     source.filter(entry => entry.labelKey.endsWith('.hint')).length,
@@ -198,7 +198,10 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     'command:CHAMFEREDGE',
     'command:SHELLBOX', 'command:FILLETEDGE', 'command:DATUMPLANE', 'command:DATUMAXIS',
     'command:XLINE', 'action:transform3d', 'command:INTERFERENCECHECK',
-    'command:EXPLODEASSEMBLY', 'command:DRAWVIEW STANDARD', 'command:VPORTS',
+    'command:EXPLODEASSEMBLY', 'command:DRAWVIEW STANDARD',
+    'action:drawingViewBase', 'action:drawingViewProj', 'action:drawingViewUpdate',
+    'action:drawingViewDetail', 'action:drawingViewSection',
+    'command:VPORTS',
     'command:QLEADER', 'command:DRAWSMARTDIM', 'command:DRAWMODELITEMS', 'action:drawingWeldSymbol', 'command:WELDSYMBOL',
     'command:REVCLOUD', 'command:REVCLOUDPROPERTIES',
     'command:LAYOUT LIST', 'command:MASSPROP', 'command:SECTIONPROPS', 'command:MEASUREGEOM', 'command:DRAFTCHECK',
@@ -234,7 +237,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     133,
     '133 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 181, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 186, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);

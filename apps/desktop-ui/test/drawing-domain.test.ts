@@ -66,7 +66,7 @@ test('the drawing tab exposes make-drawing and the derived BOM', () => {
 test('the mechanical tray keeps the real sheet/field panels, including the View Palette', () => {
   const drawingKinds = new Set([
     'drawingSheets', 'drawingFields', 'drawingSection', 'drawingDetail',
-    'drawingNote', 'drawingBom', 'drawingViewPalette',
+    'drawingNote', 'drawingBom', 'drawingViewPalette', 'drawingModelViews',
   ]);
   assert.deepEqual(
     MECHANICAL_TRAY.filter(panel => drawingKinds.has(panel.kind)).map(panel => [panel.id, panel.kind]),
@@ -78,6 +78,7 @@ test('the mechanical tray keeps the real sheet/field panels, including the View 
       ['drawing.note_panel', 'drawingNote'],
       ['drawing.bom_panel', 'drawingBom'],
       ['drawing.view_palette', 'drawingViewPalette'],
+      ['drawing.model_views', 'drawingModelViews'],
     ],
   );
   assert.equal(DOMAIN_PROFILES.mechanical.surface, 'domain-ribbon');

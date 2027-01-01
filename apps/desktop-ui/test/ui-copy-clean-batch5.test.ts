@@ -19,7 +19,7 @@ test('all draw.kind labels are user-readable without development annotations', a
   const en = await readCatalog('en');
   const zhKeys = labelKeys(zh);
   const enKeys = labelKeys(en);
-  assert.equal(zhKeys.length, 934);
+  assert.equal(zhKeys.length, 939);
   assert.deepEqual(enKeys, zhKeys);
   for (const key of zhKeys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key} must exist`);

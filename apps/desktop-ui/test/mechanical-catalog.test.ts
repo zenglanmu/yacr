@@ -69,6 +69,11 @@ const NEW_ROWS = [
   ['SHEETLISTEXPORT', 'draw.kind.sheetlistexport', 'table', 'annotate'],
   ['REVISIONTABLEEXPORT', 'draw.kind.revisiontableexport', 'table', 'annotate'],
   ['INTERFERE', 'draw.kind.interfere', 'alert', 'properties'],
+  ['VIEWBASE', 'draw.kind.viewbase', 'view', 'annotate'],
+  ['VIEWPROJ', 'draw.kind.viewproj', 'viewFront', 'annotate'],
+  ['VIEWUPDATE', 'draw.kind.viewupdate', 'refresh', 'annotate'],
+  ['VIEWDETAIL', 'draw.kind.viewdetail', 'zoomIn', 'annotate'],
+  ['VIEWSECTION', 'draw.kind.viewsection', 'cut', 'annotate'],
 ] as const;
 
 const NEW_OWNERS = [
@@ -83,6 +88,11 @@ const NEW_OWNERS = [
   ['MATLISTEXPORT', 'MATLISTEXPORT out.csv'],
   ['SHEETLISTEXPORT', 'SHEETLISTEXPORT out.csv'],
   ['REVISIONTABLEEXPORT', 'REVISIONTABLEEXPORT out.csv'],
+  ['VIEWBASE', 'VIEWBASE FRONT'],
+  ['VIEWPROJ', 'VIEWPROJ FRONT'],
+  ['VIEWUPDATE', 'VIEWUPDATE'],
+  ['VIEWDETAIL', 'VIEWDETAIL 0 0 5'],
+  ['VIEWSECTION', 'VIEWSECTION 0 0 10 0'],
 ] as const;
 
 const GROUPS = new Set(['annotate', 'draw', 'file', 'measure', 'modify', 'properties', 'view']);
@@ -168,4 +178,48 @@ test('the BOM row edits, THICKEN and table CSV exports are mechanical-only and a
   } finally {
     setCommandCatalog(HOST_NAMES);
   }
+});
+
+// Round 63: the five model-document view commands carry a user-visible label
+// and hint in both catalogs with no development wording, and the hint spells
+// out the syntax and the real limits.
+const MODEL_VIEW_COPY: ReadonlyArray<readonly [string, string]> = [
+  ['draw.kind.viewbase', 'draw.kind.viewbase.hint'],
+  ['draw.kind.viewproj', 'draw.kind.viewproj.hint'],
+  ['draw.kind.viewupdate', 'draw.kind.viewupdate.hint'],
+  ['draw.kind.viewdetail', 'draw.kind.viewdetail.hint'],
+  ['draw.kind.viewsection', 'draw.kind.viewsection.hint'],
+];
+
+test('the model-document view commands have bilingual labels and hints without development wording', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  for (const [labelKey, hintKey] of MODEL_VIEW_COPY) {
+    for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
+      assert.equal(typeof catalog[labelKey], 'string', `${locale} is missing ${labelKey}`);
+      assert.ok(catalog[labelKey].trim().length > 0, `${locale} ${labelKey} is empty`);
+      assert.doesNotMatch(catalog[labelKey], DEV_COPY, `${locale} ${labelKey} uses development wording`);
+      assert.equal(typeof catalog[hintKey], 'string', `${locale} is missing ${hintKey}`);
+      assert.ok(catalog[hintKey].trim().length > 0, `${locale} ${hintKey} is empty`);
+      assert.doesNotMatch(catalog[hintKey], DEV_COPY, `${locale} ${hintKey} uses development wording`);
+    }
+    assert.match(zh[labelKey], CJK, `${labelKey} needs a Chinese label`);
+    assert.doesNotMatch(en[labelKey], CJK, `${labelKey} needs an English label`);
+    assert.doesNotMatch(en[hintKey], CJK, `${hintKey} needs English hint text`);
+  }
+  // Each hint names the command it documents so a hint cannot drift onto
+  // another row.
+  assert.match(en['draw.kind.viewbase.hint'], /VIEWBASE/);
+  assert.match(en['draw.kind.viewproj.hint'], /VIEWPROJ/);
+  assert.match(en['draw.kind.viewupdate.hint'], /Rebuild every recorded model view/i);
+  assert.match(en['draw.kind.viewdetail.hint'], /VIEWDETAIL/);
+  assert.match(en['draw.kind.viewsection.hint'], /VIEWSECTION/);
+  assert.match(zh['draw.kind.viewbase.hint'], /VIEWBASE/);
+  assert.match(zh['draw.kind.viewproj.hint'], /VIEWPROJ/);
+  assert.match(zh['draw.kind.viewdetail.hint'], /VIEWDETAIL/);
+  assert.match(zh['draw.kind.viewsection.hint'], /VIEWSECTION/);
+  // The static-view limits stay in the hint copy (no associative rebuild).
+  assert.match(en['draw.kind.viewbase.hint'], /VIEWUPDATE/);
+  assert.match(en['draw.kind.viewdetail.hint'], /2D disc clip/i);
+  assert.match(en['draw.kind.viewsection.hint'], /no hatching/i);
 });

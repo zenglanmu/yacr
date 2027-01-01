@@ -190,6 +190,15 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // converts every convertible body in one transaction and refuses a
   // non-body, block member, sub-element or paper-space row by name).
   CONVTOMESH: Object.freeze({ count: 1, reasonKey: 'draw.kind.convtomesh.hint' }),
+  // VIEWBASE (Round 63) projects the selected top-model objects into one
+  // recorded base view on the active sheet; the host refuses an empty
+  // selection by name (`viewbase.selection`), so the local minimum is one and
+  // the sentence is the command's own hint (which also carries the "no
+  // drawing is open" answer). VIEWPROJ/VIEWDETAIL/VIEWSECTION may run with
+  // nothing selected when the sheet has exactly one recorded view, and
+  // VIEWUPDATE rebuilds every recorded view without a selection, so those
+  // four are deliberately absent from this table.
+  VIEWBASE: Object.freeze({ count: 1, reasonKey: 'draw.kind.viewbase.hint' }),
   // SWEEP needs one closed profile and one open straight path.
   SWEEP: Object.freeze({ count: 2, reasonKey: 'draw.kind.sweep.hint' }),
   // LOFT needs two closed planar profiles on parallel planes. This row is the

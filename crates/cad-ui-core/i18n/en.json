@@ -11557,5 +11557,18 @@
   "tool.prompt.slice.pick_surface": "Pick a planar face of an exact 3D body for the cutting plane",
   "status.tool_parameter.interfere_create": "Create interference solids",
   "status.tool_parameter.interfere_create.hint": "When this is on, INTERFERE creates one exact intersection solid for every overlapping pair (at most four exact pairs per run); when it is off, INTERFERE only reports the interference. The default is off.",
-  "tool.prompt.mleader.next_or_text": "Specify the next leader point, or enter the annotation text and press Enter to finish"
+  "tool.prompt.mleader.next_or_text": "Specify the next leader point, or enter the annotation text and press Enter to finish",
+  "draw.kind.viewbase": "Model Base View",
+  "draw.kind.viewbase.hint": "Select the model objects to draw, then run VIEWBASE FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|TRIMETRIC [SCALE <factor>] [HIDDEN] on a paper sheet: the selected exact bodies or curves are projected into a new recorded view layer (VIEW_BASE_<n>) with a viewport and a VIEWBASE <direction> label. HIDDEN adds a dashed hidden-line layer. Up to four recorded views fit on a sheet; the view is static and does not follow model edits until VIEWUPDATE runs.",
+  "draw.kind.viewproj": "Model Projected View",
+  "draw.kind.viewproj.hint": "Select a recorded base or projected view layer (or leave nothing selected when the sheet has only one recorded view), then run VIEWPROJ FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|TRIMETRIC [SCALE <factor>] [HIDDEN]: the parent view's recorded model sources are re-projected in the new direction into a new recorded view (VIEW_PROJ_<n>) with its own viewport and VIEWPROJ <direction> label. It cannot be added when the sheet already has four recorded views, and the view is not associative.",
+  "draw.kind.viewupdate": "Update Model Views",
+  "draw.kind.viewupdate.hint": "Rebuild every recorded model view of the drawing from its sources' current geometry, in one undo step. No selection is needed. Missing sources, non-exact bodies and missing view layers are skipped with a named message; a view with nothing drawable is left unchanged; over-budget rebuilds are refused without writing anything.",
+  "draw.kind.viewdetail": "Model Detail View",
+  "draw.kind.viewdetail.hint": "On a paper sheet, select a recorded base or projected view layer (or leave nothing selected when the sheet has only one recorded view), then run VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]. x, y and radius are in the parent view's projected plane: the parent projection is clipped to that disc, and a circular boundary plus a DETAIL <letter> label are added. HIDDEN adds hidden lines. This is a 2D disc clip of the projection, not a 3D depth cut; the view is not associative.",
+  "draw.kind.viewsection": "Model Section View",
+  "draw.kind.viewsection.hint": "On a paper sheet, select a recorded base or projected view layer (or leave nothing selected when the sheet has only one recorded view), then run VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>] [HIDDEN]. The line (x1,y1)-(x2,y2) is the cut line in the parent view's projected plane; ANGLE rotates the cut view and SCALE scales its viewport. The projection is clipped to the left side of the cut; a SECTION <letter>-<letter> label and a cut-line marker on the parent view are added. There is no hatching and no 3D depth section.",
+  "drawing.panel.model_views": "Model Views",
+  "drawing.model_views.invalid": "Check the view values: scale and radius must be finite and positive, the cut line needs two distinct endpoints, and the angle must be finite.",
+  "drawing.model_views.apply": "Apply"
 }
