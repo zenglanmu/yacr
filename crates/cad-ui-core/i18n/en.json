@@ -11547,5 +11547,6 @@
   "tool.prompt.slice.pick_object": "Pick a planar 2D object for the cutting plane (a CIRCLE, ARC, ELLIPSE or planar POLYLINE)",
   "tool.prompt.slice.pick_surface": "Pick a planar face of an exact 3D body for the cutting plane",
   "status.tool_parameter.interfere_create": "Create interference solids",
-  "status.tool_parameter.interfere_create.hint": "When this is on, INTERFERE creates one exact intersection solid for every overlapping pair (at most four exact pairs per run); when it is off, INTERFERE only reports the interference. The default is off."
+  "status.tool_parameter.interfere_create.hint": "When this is on, INTERFERE creates one exact intersection solid for every overlapping pair (at most four exact pairs per run); when it is off, INTERFERE only reports the interference. The default is off.",
+  "tool.prompt.mleader.next_or_text": "Specify the next leader point, or enter the annotation text and press Enter to finish"
 }

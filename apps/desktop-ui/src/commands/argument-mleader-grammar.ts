@@ -14,9 +14,10 @@
 //   * `MLEADERALIGN LEFT|L|RIGHT|R|CENTER|C [<spacing>]` — the optional spacing
 //     is a plain positive decimal (the host's `parse_positive_decimal`, which
 //     refuses any sign, so `+2` is outside the grammar);
-//   * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `PATHTYPE <index>
+//   * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `ADDVERTEX <line> <index>
+//     <x> <y>` / `REMOVEVERTEX <line> <index>` / `PATHTYPE <index>
 //     LINE|SPLINE|INVISIBLE` / `ARROWSIZE <index> <size>` / `BYSTYLE <index>
-//     PATH|ARROW` / `TEXT <text…>` — the index is ASCII digits only
+//     PATH|ARROW` / `TEXT <text…>` — the indices are ASCII digits only
 //     (`usize::from_str` behind a digit guard, so no sign); the `TEXT` tail is
 //     the annotation string (content, forwarded with its typed case);
 //   * `TOLERANCE <x> <y> [<text…>]` — two signed decimals, then free text.
@@ -74,19 +75,24 @@ export function isMLeaderAlignArgument(argument: string): boolean {
 }
 
 /**
- * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `PATHTYPE <index> <type>` /
+ * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `ADDVERTEX <line> <index> <x>
+ * <y>` / `REMOVEVERTEX <line> <index>` / `PATHTYPE <index> <type>` /
  * `ARROWSIZE <index> <size>` / `BYSTYLE <index> <field>` / `TEXT <text…>`.
  *
- * The arrow is a pair of signed decimals on the flat work plane; the index is
- * ASCII digits only (0-based, `usize`), so a negative or fractional index is
- * refused here. The arrowhead size is the host's positive plain decimal (no
- * sign/exponent), the path types and override fields are the closed host sets.
- * `TEXT` takes the remainder as annotation content: an empty tail is inside the
- * grammar so the command layer answers with its own `mleaderedit.text` refusal
- * (the `TOLERANCE` policy), and its spelling is forwarded verbatim
- * (`CASE_PRESERVING_ARGUMENTS`). Whether the index addresses a line of the
- * selected leader, whether the root line may be removed and whether the leader
- * content is replaceable text are all the host's (`mleaderedit.*`).
+ * The arrow / vertex coordinates are pairs of signed decimals on the flat work
+ * plane; every index is ASCII digits only (0-based, `usize`), so a negative or
+ * fractional index is refused here. `ADDVERTEX`'s `<index>` is the insertion
+ * position and `REMOVEVERTEX`'s the removed vertex; both address one leader
+ * line's vertex list (`ADD`/`REMOVE` address whole leader lines, unchanged).
+ * The arrowhead size is the host's positive plain decimal (no sign/exponent),
+ * the path types and override fields are the closed host sets. `TEXT` takes the
+ * remainder as annotation content: an empty tail is inside the grammar so the
+ * command layer answers with its own `mleaderedit.text` refusal (the
+ * `TOLERANCE` policy), and its spelling is forwarded verbatim
+ * (`CASE_PRESERVING_ARGUMENTS`). Whether the index addresses a line/vertex of
+ * the selected leader, whether the endpoints may be removed, whether the vertex
+ * run is degenerate/off-plane/over budget and whether the leader content is
+ * replaceable text are all the host's (`mleaderedit.*`).
  */
 export function isMLeaderEditArgument(argument: string): boolean {
   const parts = tokens(argument);
@@ -96,6 +102,16 @@ export function isMLeaderEditArgument(argument: string): boolean {
   }
   if (word === 'ADD') {
     return parts.length === 3 && isSignedDecimal(parts[1]) && isSignedDecimal(parts[2]);
+  }
+  if (word === 'ADDVERTEX') {
+    return parts.length === 5
+      && /^[0-9]+$/.test(parts[1])
+      && /^[0-9]+$/.test(parts[2])
+      && isSignedDecimal(parts[3])
+      && isSignedDecimal(parts[4]);
+  }
+  if (word === 'REMOVEVERTEX') {
+    return parts.length === 3 && /^[0-9]+$/.test(parts[1]) && /^[0-9]+$/.test(parts[2]);
   }
   if (word === 'PATHTYPE') {
     return parts.length === 3

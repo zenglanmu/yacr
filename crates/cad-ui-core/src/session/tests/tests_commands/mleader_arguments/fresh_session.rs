@@ -128,6 +128,84 @@ pub(crate) fn mleaderedit_argument_adds_at_a_point_or_removes_a_zero_based_index
     }
 }
 #[test]
+pub(crate) fn mleaderedit_argument_adds_and_removes_single_vertices() {
+    // ADDVERTEX <line> <index> <x> <y>: the line index, the 0-based insertion
+    // index the new vertex takes, and a signed flat-work-plane coordinate pair.
+    assert_eq!(
+        parse_mleaderedit_argument("ADDVERTEX 0 1 5 -2"),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::AddVertex {
+                line_index: 0,
+                vertex_index: 1,
+                vertex: point(5.0, -2.0),
+            },
+        })
+    );
+    assert_eq!(
+        parse_mleaderedit_argument("addvertex 2 3 +1.5 2.25"),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::AddVertex {
+                line_index: 2,
+                vertex_index: 3,
+                vertex: point(1.5, 2.25),
+            },
+        })
+    );
+    // REMOVEVERTEX <line> <index>: the line and the vertex to remove.
+    assert_eq!(
+        parse_mleaderedit_argument("REMOVEVERTEX 0 1"),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::RemoveVertex {
+                line_index: 0,
+                vertex_index: 1,
+            },
+        })
+    );
+    assert_eq!(
+        parse_mleaderedit_argument("removevertex 12 34"),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::RemoveVertex {
+                line_index: 12,
+                vertex_index: 34,
+            },
+        })
+    );
+    // The whole-line ADD/REMOVE meaning is unchanged by the vertex options.
+    assert_eq!(
+        parse_mleaderedit_argument("ADD 1 2"),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::Add {
+                arrow: point(1.0, 2.0)
+            },
+        })
+    );
+    assert_eq!(
+        parse_mleaderedit_argument("REMOVE 0"),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::Remove { line_index: 0 },
+        })
+    );
+    for refused in [
+        "ADDVERTEX",
+        "ADDVERTEX 0 1 5",
+        "ADDVERTEX 0 1 a b",
+        "ADDVERTEX -1 0 1 2",
+        "ADDVERTEX 0 1.5 1 2",
+        "ADDVERTEX 0 1 1 2 3",
+        "ADDVERTEX 0 1 1e2 2",
+        "REMOVEVERTEX",
+        "REMOVEVERTEX 0",
+        "REMOVEVERTEX 0 1 2",
+        "REMOVEVERTEX -1 2",
+        "REMOVEVERTEX 0 1.5",
+        "ADDPOINT 0 1 2",
+        "REMOVEPOINT 0 1",
+    ] {
+        assert_eq!(parse_mleaderedit_argument(refused), None, "{refused}");
+    }
+}
+
+#[test]
 pub(crate) fn mleaderedit_argument_sets_and_clears_one_lines_own_overrides() {
     // The three path types map onto the DXF `170` codes; the two clearable fields
     // onto the two `93` override bits this build models.

@@ -119,6 +119,12 @@ const CASES = [
       ['MLEADEREDIT ADD 1 2', 'MLEADEREDIT ADD 1 2'],
       ['mleaderedit remove 0', 'MLEADEREDIT REMOVE 0'],
       ['MLEADEREDIT REMOVE 12', 'MLEADEREDIT REMOVE 12'],
+      // Per-vertex edits (R61): the line index, the vertex index and the flat
+      // signed coordinate pair; ADD/REMOVE keep their whole-line meaning.
+      ['MLEADEREDIT ADDVERTEX 0 1 5 -2', 'MLEADEREDIT ADDVERTEX 0 1 5 -2'],
+      ['mleaderedit addvertex 2 3 1.5 2.5', 'MLEADEREDIT ADDVERTEX 2 3 1.5 2.5'],
+      ['mleaderedit removevertex 0 1', 'MLEADEREDIT REMOVEVERTEX 0 1'],
+      ['MLEADEREDIT REMOVEVERTEX 12 34', 'MLEADEREDIT REMOVEVERTEX 12 34'],
       ['MLEADEREDIT PATHTYPE 0 SPLINE', 'MLEADEREDIT PATHTYPE 0 SPLINE'],
       ['MLEADEREDIT ARROWSIZE 1 2.5', 'MLEADEREDIT ARROWSIZE 1 2.5'],
       ['mleaderedit bystyle 0 arrow', 'MLEADEREDIT BYSTYLE 0 ARROW'],
@@ -134,6 +140,14 @@ const CASES = [
       'MLEADEREDIT TEXTUAL A', 'MLEADEREDIT PATHTYPE 0 CURVE',
       'MLEADEREDIT ARROWSIZE 0 0', 'MLEADEREDIT ARROWSIZE 0 -1',
       'MLEADEREDIT BYSTYLE 0 COLOR', 'MLEADEREDIT LANDING 0',
+      // Vertex edits: both indices are ASCII digits only and the coordinate
+      // pair is mandatory; a mistyped shape is the generic unsupported row.
+      'MLEADEREDIT ADDVERTEX 0 1 5', 'MLEADEREDIT ADDVERTEX 0 1 a b',
+      'MLEADEREDIT ADDVERTEX -1 0 1 2', 'MLEADEREDIT ADDVERTEX 0 1.5 1 2',
+      'MLEADEREDIT ADDVERTEX 0 1 1 2 3', 'MLEADEREDIT ADDVERTEX 0 1',
+      'MLEADEREDIT REMOVEVERTEX 0', 'MLEADEREDIT REMOVEVERTEX 0 1.5',
+      'MLEADEREDIT REMOVEVERTEX -1 2', 'MLEADEREDIT REMOVEVERTEX 0 1 2',
+      'MLEADEREDIT REMOVEPOINT 0 1', 'MLEADEREDIT ADDPOINT 0 1 2',
     ],
   },
   {

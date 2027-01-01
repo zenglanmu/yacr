@@ -641,16 +641,27 @@ pub enum DrawToolKind {
     /// direction and any in-command MTEXT editing dialog. None of them has a
     /// prompt or a payload field.
     MText,
-    /// MLEADER: the arrow position, then the landing point, then the text
-    /// (ADR 0019 decision F.2, P7c).
+    /// MLEADER: the arrow position, optional intermediate leader points, the
+    /// landing point, then the text (ADR 0019 decision F.2, P7c; multi-vertex
+    /// capture R61).
     ///
-    /// Two free points ([`PointArity::Exact(2)`]) and no entity picks
-    /// ([`Self::picked_step_count`] is `0`), followed by the **same** terminal
-    /// typed-text step [`Self::Text`] uses ([`Self::requires_text`]); submitting
-    /// the text completes the command. The commit is one root, one line and
-    /// **two vertices** with a straight path — the dogleg start is derived from
-    /// the landing point and the style's dogleg length by the command layer
-    /// (`MultiLeaderGeometry::created`), never captured.
+    /// An **open-ended** free-point capture ([`PointArity::AtLeast(2)`]) and no
+    /// entity picks ([`Self::picked_step_count`] is `0`), followed by the
+    /// **same** terminal typed-text step [`Self::Text`] uses
+    /// ([`Self::requires_text`]); submitting the text completes the command.
+    /// The first captured point is the arrow, every point between the first and
+    /// the last is a bend and the **last captured point** is the landing point.
+    /// Two points therefore still describe the legacy arrow→landing leader with
+    /// no bends; a third/further click adds a bend before the eventually last
+    /// landing point. The commit is one root, one line with `bends.len() + 2`
+    /// vertices and the resolved style's path type — the dogleg start is derived
+    /// from the landing point and the style's dogleg length by the command layer
+    /// (`MultiLeaderGeometry::created_with_vertices`), never captured. The
+    /// creation budget (2..=64 leader points) and the consecutive-coincidence /
+    /// off-plane refusals are checked by the command layer
+    /// (`mleader.point_budget`, `mleader.leader_degenerate`, `mleader.plane`),
+    /// so an over-budget capture is refused with nothing written, never
+    /// truncated.
     ///
     /// Every style value (dogleg length, landing gap, arrowhead size, text
     /// height, text style, vertical attachment, text angle type) comes from the

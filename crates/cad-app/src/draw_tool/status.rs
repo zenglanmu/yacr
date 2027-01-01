@@ -112,13 +112,15 @@ impl DrawPreview {
             if self.kind == DrawToolKind::MLeader {
                 return if self.awaiting_text {
                     format!(
-                        "{}: arrow and landing captured ({}), type the text",
+                        "{}: {} leader point(s) captured, type the text (the last point is the \
+                         landing point)",
                         self.kind.key(),
                         self.points.len()
                     )
                 } else {
                     format!(
-                        "{}: specify the arrow position and the landing point",
+                        "{}: specify the arrow position, the landing point (or further leader \
+                         points, whose last is the landing)",
                         self.kind.key()
                     )
                 };

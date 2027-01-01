@@ -11547,5 +11547,6 @@
   "tool.prompt.slice.pick_object": "拾取定义切割平面的平面二维对象（圆、圆弧、椭圆或平面多段线）",
   "tool.prompt.slice.pick_surface": "拾取精确实体的一个平面面作为切割平面",
   "status.tool_parameter.interfere_create": "创建干涉实体",
-  "status.tool_parameter.interfere_create.hint": "开启时，INTERFERE 为每个重叠对创建一个精确交集实体（每次最多四个精确对）；关闭时只报告干涉。默认为关。"
+  "status.tool_parameter.interfere_create.hint": "开启时，INTERFERE 为每个重叠对创建一个精确交集实体（每次最多四个精确对）；关闭时只报告干涉。默认为关。",
+  "tool.prompt.mleader.next_or_text": "指定下一条引线点，或输入注释文字后按回车完成"
 }

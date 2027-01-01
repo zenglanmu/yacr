@@ -347,6 +347,12 @@ impl DrawTool {
     ///   the last one; the capture then honestly reports its one-edge minimum
     ///   again and Enter refuses, exactly like a fresh capture. Nothing is
     ///   written: the remaining seeds are what the next Enter applies.
+    /// * **MLEADER** — the most recent leader point, keeping the first (arrow)
+    ///   point exactly like LINE keeps its first point. The remaining points are
+    ///   re-read on the next commit (the last one becomes the landing point), so
+    ///   dropping a mistaken bend never leaves a stale landing. Once the terminal
+    ///   text has been submitted no point undo is offered (the capture is
+    ///   complete and the next step is Confirm).
     ///
     /// Every other kind refuses by name: it has no per-step undo, and Esc drops
     /// the whole capture without writing anything.
@@ -382,9 +388,25 @@ impl DrawTool {
                 self.picks.pop();
                 Ok(())
             }
+            DrawToolKind::MLeader => {
+                if self.text.is_some() {
+                    return Err(CadError::InvalidInput(
+                        "draw.undo: the MLEADER capture already has its text; press Enter to \
+                         confirm or Esc to cancel"
+                            .into(),
+                    ));
+                }
+                if self.points.len() <= 1 {
+                    return Err(CadError::InvalidInput(
+                        "draw.undo: there is no leader point beyond the arrow to undo".into(),
+                    ));
+                }
+                self.points.pop();
+                Ok(())
+            }
             _ => Err(CadError::InvalidInput(
-                "draw.undo: only a LINE chain, a HATCH pick-point capture or a solid edge \
-                 capture supports undo"
+                "draw.undo: only a LINE chain, a HATCH pick-point capture, a solid edge \
+                 capture or an MLEADER point run supports undo"
                     .into(),
             )),
         }

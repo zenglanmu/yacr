@@ -168,13 +168,20 @@ impl DrawTool {
                 insertion: a,
                 name: self.text.clone().unwrap_or_default(),
             },
-            // MLEADER: the two captured points (arrow, landing) plus the
-            // submitted text. Every style value is resolved by the command layer
-            // from the drawing's `MLeaderStyle` table, so nothing style-shaped
-            // rides the intent.
+            // MLEADER: every captured point in order (first = arrow, last =
+            // landing, the points between = bends) plus the submitted text. The
+            // open-ended capture guarantees at least two points; an empty bends
+            // list is the legacy two-click leader, and every style value is
+            // resolved by the command layer from the drawing's `MLeaderStyle`
+            // table, so nothing style-shaped rides the intent.
             DrawToolKind::MLeader => DrawIntent::MLeader {
                 arrow: a,
-                landing: b,
+                bends: if self.points.len() > 2 {
+                    self.points[1..self.points.len() - 1].to_vec()
+                } else {
+                    Vec::new()
+                },
+                landing: self.points.last().copied().unwrap_or(b),
                 text: self.text.clone().ok_or_else(|| {
                     CadError::InvalidInput(
                         "tool.text_required: MLEADER needs its text before commit".into(),

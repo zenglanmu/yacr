@@ -66,11 +66,16 @@ const ID_POINT_PROMPT_KEY = 'tool.prompt.point';
  * declared choice of Y). The prompts name the two points only, so they promise no
  * axis control the tool does not offer.
  *
- * MLEADER's two steps are free points too — the arrowhead position, then the
- * landing point — followed by the same terminal text step TEXT uses. Its prompts
- * name those two picks and nothing else: the command has **no `Options`
- * sub-prompt** (leader type, content type, max points, angular constraint), so no
- * step copy or control may imply one.
+ * MLEADER's free-point capture is open-ended (R61): the arrowhead position,
+ * then any number of further leader points (the points between the ends are
+ * bends) whose last is the landing point, and then the terminal text step TEXT
+ * uses. Only the first two named picks live in the positional list — past the
+ * two-point minimum the host reports `awaiting_text`, and the MLEADER text-step
+ * copy (`tool.prompt.mleader.next_or_text`) names both "another leader point"
+ * and "type the text" so the field never hides that more points are accepted.
+ * The command still has **no `Options` sub-prompt** (leader type, content type,
+ * max points, angular constraint; the path type follows the resolved style), so
+ * no step copy or control may imply one.
  *
  * Only the **named picks** live here, as an ordered list (a step is chosen by the
  * captured count). A completed capture's ready prompt is not positional, so it is
@@ -246,13 +251,16 @@ export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Ob
   // point, the opposite one only defines the wrap width. Its terminal text step
   // is named from `awaiting_text` by [`textStepPromptKey`], never by a count.
   'draw.mtext': MTEXT_STEP_PROMPT_KEYS,
-  // MLEADER (ADR 0019 decision F.2) captures exactly two points — the arrowhead
-  // position, then the landing point — and then the **same** terminal text step
-  // TEXT uses. Only those two picks belong here: the text step is named from the
-  // host's `awaiting_text` flag by [`toolStepPromptKey`], never from a point
-  // count, so this list must stay at two entries. The two names are
-  // MLEADER-specific because a leader's first pick is its arrowhead, not a
-  // generic "point", and its second is the landing the text hangs from.
+  // MLEADER (ADR 0019 decision F.2; open-ended multi-vertex capture R61): the
+  // arrowhead position first, then the remaining free points — the last is the
+  // landing point and the ones in between are bends — and then the **same**
+  // terminal text step TEXT uses. The two named picks stay first (the arrow and
+  // the landing default); past the minimum the text step is named from the
+  // host's `awaiting_text` flag by [`toolStepPromptKey`] using MLEADER's own
+  // "next leader point or type the text" copy, so this positional list need not
+  // grow for extra points. The names are MLEADER-specific because a leader's
+  // first pick is its arrowhead, not a generic "point", and the second is the
+  // landing the text hangs from.
   'draw.mleader': [
     'tool.prompt.mleader.arrow',
     'tool.prompt.mleader.landing',

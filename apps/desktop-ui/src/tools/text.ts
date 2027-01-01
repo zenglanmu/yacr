@@ -52,6 +52,18 @@ export const MTEXT_STEP_PROMPT_KEYS: readonly string[] = Object.freeze([
 export const MTEXT_STEP_PROMPT_KEY = 'tool.prompt.mtext.type_text';
 
 /**
+ * The catalog key naming MLEADER's text step while its point run is still open.
+ *
+ * MLEADER's free-point capture is open-ended: the arrow first, then any number
+ * of further leader points, the last of which is the landing point, and the
+ * submitted annotation text completes the capture. Once the two-point minimum
+ * is captured the host reports `awaiting_text` and the text field opens, but a
+ * further click still adds a bend — so the copy names **both** actions instead
+ * of claiming the text is the only thing left.
+ */
+export const MLEADER_NEXT_OR_TEXT_PROMPT_KEY = 'tool.prompt.mleader.next_or_text';
+
+/**
  * The catalog key of INSERT's single pick: the point the block reference is
  * placed at (2026-11-01).
  *
@@ -112,6 +124,7 @@ export const DIVIDE_BLOCK_TEXT_PROMPT_KEY = 'tool.prompt.divide.type_block';
 export function textStepPromptKey(tool: unknown): string {
   if (!isRecord(tool)) return TEXT_STEP_PROMPT_KEY;
   if (tool.key === 'draw.mtext') return MTEXT_STEP_PROMPT_KEY;
+  if (tool.key === 'draw.mleader') return MLEADER_NEXT_OR_TEXT_PROMPT_KEY;
   if (tool.key === 'draw.insertblock') return INSERT_BLOCK_TEXT_PROMPT_KEY;
   if (tool.key === 'draw.blockdefine') return BLOCK_TEXT_PROMPT_KEY;
   if (tool.key === 'draw.divide') return DIVIDE_BLOCK_TEXT_PROMPT_KEY;

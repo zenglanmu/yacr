@@ -407,17 +407,23 @@ impl MLeaderTextAngleError {
     }
 }
 
-/// `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `PATHTYPE <index> <type>` /
+/// `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `ADDVERTEX <line> <index>
+/// <x> <y>` / `REMOVEVERTEX <line> <index>` / `PATHTYPE <index> <type>` /
 /// `ARROWSIZE <index> <size>` / `BYSTYLE <index> <field>` / `TEXT <text…>`.
 ///
-/// The index is a plain non-negative `usize` (0-based) and the arrowhead size a
-/// strictly positive plain decimal; the command layer checks the index against the
-/// leader's stored line list and validates the size, so an out-of-range index or an
-/// unusable size is its named refusal, not a grammar error. `TEXT` takes the
-/// whole remainder verbatim (internal spaces preserved, only the leading
-/// separator dropped), like the `MLEADER` creation tail and `TOLERANCE`'s frame
-/// text; an empty remainder is admitted here so the command layer answers with
-/// its own `mleaderedit.text` refusal.
+/// The indices are plain non-negative `usize` (0-based), the arrowhead size a
+/// strictly positive plain decimal and the vertex coordinates signed decimals on
+/// the flat work plane (`z = 0`); the command layer checks the line index against
+/// the leader's stored line list, the vertex index against the line's vertex
+/// list, the vertex count/budget, the coplanarity and the consecutive
+/// coincidence, so an out-of-range index or an unusable value is its named
+/// refusal, not a grammar error. `ADDVERTEX`/`REMOVEVERTEX` are **vertex** edits
+/// of one leader line and never change the meaning of `ADD`/`REMOVE`, which add
+/// and remove whole leader **lines**. `TEXT` takes the whole remainder verbatim
+/// (internal spaces preserved, only the leading separator dropped), like the
+/// `MLEADER` creation tail and `TOLERANCE`'s frame text; an empty remainder is
+/// admitted here so the command layer answers with its own `mleaderedit.text`
+/// refusal.
 pub fn parse_mleaderedit_argument(argument: &str) -> Option<MLeaderEditCommand> {
     let tokens = tokens(argument);
     let (word, rest) = tokens.split_first()?;
@@ -446,6 +452,27 @@ pub fn parse_mleaderedit_argument(argument: &str) -> Option<MLeaderEditCommand> 
         }
         MLeaderEditAction::Remove {
             line_index: parse_line_index(rest[0])?,
+        }
+    } else if word.eq_ignore_ascii_case("ADDVERTEX") {
+        if rest.len() != 4 {
+            return None;
+        }
+        MLeaderEditAction::AddVertex {
+            line_index: parse_line_index(rest[0])?,
+            vertex_index: parse_line_index(rest[1])?,
+            vertex: Point3 {
+                x: parse_signed_decimal(rest[2])?,
+                y: parse_signed_decimal(rest[3])?,
+                z: 0.0,
+            },
+        }
+    } else if word.eq_ignore_ascii_case("REMOVEVERTEX") {
+        if rest.len() != 2 {
+            return None;
+        }
+        MLeaderEditAction::RemoveVertex {
+            line_index: parse_line_index(rest[0])?,
+            vertex_index: parse_line_index(rest[1])?,
         }
     } else if word.eq_ignore_ascii_case("PATHTYPE") {
         if rest.len() != 2 {

@@ -173,6 +173,13 @@ impl DrawToolKind {
             // finished with Enter. WIPEOUT is the same open-ended shape with the
             // three-vertex minimum a real closed ring needs.
             Self::Polyline => PointArity::AtLeast(2),
+            // MLEADER is the **open-ended text** capture: the arrow position,
+            // then each additional leader point (the points between the ends are
+            // bends), and the last captured point is the landing point. Two
+            // points are the minimum, so the ordinary arrow→landing double click
+            // still produces the legacy two-vertex leader; the terminal text
+            // step completes the capture (Enter submits the text).
+            Self::MLeader => PointArity::AtLeast(2),
             // LINE is a continuous chain: the first pick starts it and every
             // further pick extends it until Enter (or Close). Two points are the
             // minimum, so a two-point capture still commits exactly one LINE and
@@ -308,9 +315,6 @@ impl DrawToolKind {
             | Self::DimDiameter
             // DIMORDINATE: the feature point and the leader endpoint.
             | Self::DimOrdinate
-            // MLEADER: the arrow position and the landing point; its text is the
-            // terminal typed step, not a point.
-            | Self::MLeader
             // MTEXT: the two opposite corners of the wrap rectangle; its text is
             // the terminal typed step, not a point.
             | Self::MText
