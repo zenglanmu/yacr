@@ -1,15 +1,18 @@
-// MLEADER user-facing surface contract (ADR 0019 decision F.2, P7c).
+// MLEADER user-facing surface contract (ADR 0019 decision F.2, P7c; open-ended
+// multi-vertex capture R61).
 //
-// MLEADER captures exactly two points — the **arrowhead position**, then the
-// **landing point** — and then the *same* terminal text step `TEXT` uses
-// (`cad_set_tool_text`, 1024 characters, no prefill, Enter submits, two-step
-// Escape, IME never submits). The command has **no `Options` sub-prompt**
-// (leader type / content type / max points / angular constraint), so nothing in
-// this chrome may offer or imply one: no variant popover, no typed tool
-// parameter, no extra pick.
+// MLEADER captures an open-ended free-point run — the **arrowhead position**
+// first, then any number of further leader points (the last one is the
+// **landing point**, the middle ones are bends) — and then the *same* terminal
+// text step `TEXT` uses (`cad_set_tool_text`, 1024 characters, no prefill, Enter
+// submits, two-step Escape, IME never submits). The two-point arrow→landing
+// capture is still the default and keeps the legacy leader. The command has
+// **no `Options` sub-prompt** (leader type / content type / max points /
+// angular constraint), so nothing in this chrome may offer or imply one: no
+// variant popover, no typed tool parameter, no extra pick control.
 //
 // Nothing here infers a step from the tool key: the text mode is the host's
-// `awaiting_text` flag alone, and the two pick prompts come from the real
+// `awaiting_text` flag alone, and the leading pick prompts come from the real
 // captured count. Every user-visible string is a catalog key.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,7 +85,9 @@ const MLEADER = Object.freeze({
   toolLabelKey: 'tool.draw.mleader',
   arrow: 'tool.prompt.mleader.arrow',
   landing: 'tool.prompt.mleader.landing',
-  text: 'tool.prompt.mleader.type_text',
+  // Open-ended: once the two-point minimum is captured the host opens the text
+  // step, and its copy names both "another leader point" and "type the text".
+  text: 'tool.prompt.mleader.next_or_text',
 });
 
 // The three steps, in order: two picks and the terminal text.
@@ -163,8 +168,10 @@ test('MLEADER is a catalogued draw command enabled only by router admission', ()
 });
 
 test('the two picks are named by the captured count and the text step is never a pick', () => {
-  // Exactly two point-index prompts: arrowhead, then landing. A third entry would
-  // claim a pick the command does not take.
+  // Two named picks lead the open-ended run: arrowhead, then the default
+  // landing. Further leader points are accepted past the minimum and are named
+  // by the MLEADER text-step copy (which also says the text finishes), never by
+  // growing this positional list.
   assert.deepEqual(TOOL_STEP_PROMPTS[MLEADER.toolKey], [MLEADER.arrow, MLEADER.landing]);
   assert.equal(toolStepPromptKey(TOOL(0)), MLEADER.arrow);
   assert.equal(toolStepPromptKey(TOOL(1)), MLEADER.landing);
@@ -183,11 +190,13 @@ test('the two picks are named by the captured count and the text step is never a
     assert.notEqual(toolStepPromptKey(tool), 'tool.prompt.dim.ready');
     assert.notEqual(toolStepPromptKey(tool), 'tool.prompt.dim.center_ready');
   }
-  // The text step itself is the host flag's, key-agnostic, and unchanged: the
-  // table above never names it.
+  // The text step is the host flag's, and MLEADER keeps its own open-ended copy
+  // (another leader point is still accepted, or the text finishes) instead of
+  // the shared TEXT text-step sentence.
   for (const points of [0, 1, 2, 7]) {
-    assert.equal(toolStepPromptKey(AWAITING(points)), TEXT_STEP_PROMPT_KEY, `points ${points}`);
+    assert.equal(toolStepPromptKey(AWAITING(points)), MLEADER.text, `points ${points}`);
   }
+  assert.notEqual(toolStepPromptKey(AWAITING(3)), TEXT_STEP_PROMPT_KEY);
   assert.equal(TOOL_STEP_PROMPTS[MLEADER.toolKey].includes(TEXT_STEP_PROMPT_KEY), false);
   assert.notEqual(MLEADER.text, TEXT_STEP_PROMPT_KEY, 'MLEADER keeps its own next-step name');
   // The neighbouring tools keep their own derivations.
@@ -205,7 +214,8 @@ test('launching MLEADER walks arrow → landing → text, and the text field sta
     assert.equal(parseCadStatus(status), status, JSON.stringify(tool));
   }
 
-  // 3. The three steps, in order.
+  // 3. The leading steps, in order (arrow, landing default, then the open-ended
+  // text step which also says further leader points are accepted).
   const flow = [TOOL(0), TOOL(1), TOOL(2)].map(tool => toolStepPromptKey(tool));
   assert.deepEqual(flow, [MLEADER.arrow, MLEADER.landing, MLEADER.text]);
   // No step before the text reports text mode: the flag is the only source.
@@ -305,8 +315,12 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     // The BIM domain ribbon lists the generic MLEADER/QLEADER commands in its
     // annotation panel; it is a listing, not a leader-specific code path.
     'ribbon.ts', 'surfaces.ts',
-    // The tool's two free points and its terminal text step (the prompt tables
-    // split out of `cad.ts`).
+    // The shared text-step module that names MLEADER's "next leader point or
+    // type the text" copy (a catalog-key selector only, no leader-tool logic).
+    'text.ts',
+    // The tool's open-ended free-point run and its terminal text step: the
+    // prompt tables split out of `cad.ts`, plus the shared text-step module
+    // that names MLEADER's "next leader point or type the text" copy.
     'tool-prompt-steps.ts', 'tool-ready-prompts.ts',
   ]);
 });
@@ -361,7 +375,16 @@ test('every MLEADER catalog key resolves in both locales, and both locales agree
   assert.equal(MLEADER.toolLabelKey, 'tool.draw.mleader');
   assert.equal(MLEADER.arrow, 'tool.prompt.mleader.arrow');
   assert.equal(MLEADER.landing, 'tool.prompt.mleader.landing');
-  assert.equal(MLEADER.text, 'tool.prompt.mleader.type_text');
+  assert.equal(MLEADER.text, 'tool.prompt.mleader.next_or_text');
+  // The old two-point text copy stays in the catalog (the text step it named is
+  // now the open-ended "next point or text" step); it is not the active key.
+  assert.equal(typeof zh['tool.prompt.mleader.type_text'], 'string');
+  assert.equal(typeof en['tool.prompt.mleader.type_text'], 'string');
+  // The active text-step copy names both accepted actions, in both locales.
+  assert.match(en[MLEADER.text], /leader point/i);
+  assert.match(en[MLEADER.text], /annotation text/i);
+  assert.match(zh[MLEADER.text], /引线点/);
+  assert.match(zh[MLEADER.text], /注释文字/);
 });
 
 test('the MLEADER glyph is a dedicated leader-with-text mark in the shared icon language', async () => {

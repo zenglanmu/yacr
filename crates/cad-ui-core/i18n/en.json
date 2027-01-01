@@ -11543,5 +11543,6 @@
   "tool.prompt.slice.third_point": "Pick the third point of the cutting plane",
   "tool.prompt.slice.ready": "Cutting plane defined; press Enter to split the solid into two halves",
   "status.tool_parameter.interfere_create": "Create interference solids",
-  "status.tool_parameter.interfere_create.hint": "When this is on, INTERFERE creates one exact intersection solid for every overlapping pair (at most four exact pairs per run); when it is off, INTERFERE only reports the interference. The default is off."
+  "status.tool_parameter.interfere_create.hint": "When this is on, INTERFERE creates one exact intersection solid for every overlapping pair (at most four exact pairs per run); when it is off, INTERFERE only reports the interference. The default is off.",
+  "tool.prompt.mleader.next_or_text": "Specify the next leader point, or enter the annotation text and press Enter to finish"
 }

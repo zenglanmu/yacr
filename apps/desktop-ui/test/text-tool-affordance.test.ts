@@ -124,8 +124,13 @@ test('the awaiting-text chip names the text step instead of claiming a dimension
   // dimension claim for the text tool.
   assert.notEqual(toolStepPromptKey({ ...TEXT_TOOL, points: 1, ready: true }), 'tool.prompt.dim.ready');
   assert.equal(toolStepPromptKey({ ...TEXT_TOOL, points: 1, ready: true }), TEXT_STEP_PROMPT_KEY);
-  // The flag is key-agnostic: it names the step for any text-carrying tool.
-  assert.equal(toolStepPromptKey({ key: 'draw.mleader', points: 0, awaiting_text: true }), TEXT_STEP_PROMPT_KEY);
+  // The flag names the text step for any text-carrying tool, but the wording is
+  // per tool: MLEADER's open-ended capture uses its own copy that names another
+  // leader point or the annotation text.
+  assert.equal(
+    toolStepPromptKey({ key: 'draw.mleader', points: 0, awaiting_text: true }),
+    'tool.prompt.mleader.next_or_text',
+  );
   // A tool with no text step and no named picks is unchanged.
   assert.equal(toolStepPromptKey({ key: 'draw.freehand', points: 1, ready: false }), null);
 });

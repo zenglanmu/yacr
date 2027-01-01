@@ -279,14 +279,20 @@ impl HostController {
                 crate::CommandId::TextEdit,
                 crate::CommandPayload::TextEdit { target, text },
             ),
-            // MLEADER: the two captured points and the terminal text. The style
+            // MLEADER: the captured arrow, the optional bends and the landing
+            // point (the last captured point) plus the terminal text. The style
             // values are resolved by the command from the drawing's
             // `MLeaderStyle` table, so nothing style-shaped travels here; the
             // creation options (`STYLE`/`DOGLEG`/`DOGLEGANGLE`/`ATTACH`/
-            // `TEXTANGLE`) are typed-line only, so the interactive path keeps the
-            // session style and the derived defaults.
+            // `TEXTANGLE`/`PATHTYPE`) are typed-line only, so the interactive
+            // path keeps the session style (its path type decides LINE/SPLINE)
+            // and the derived defaults. The legacy two-point capture maps to
+            // `bends: None` (not `Some(empty)`): that keeps the old two-vertex
+            // geometry and the old `mleader.spline_two_vertices` wording, while
+            // any intermediate point rides as a typed bend.
             DrawIntent::MLeader {
                 arrow,
+                bends,
                 landing,
                 text,
             } => (
@@ -294,7 +300,7 @@ impl HostController {
                 crate::CommandPayload::MLeader {
                     arrow,
                     landing,
-                    bends: None,
+                    bends: if bends.is_empty() { None } else { Some(bends) },
                     text,
                     style_name: None,
                     dogleg_length: None,

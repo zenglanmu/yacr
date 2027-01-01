@@ -259,6 +259,16 @@ impl DrawTool {
         if self.window_open() {
             return self.push_window_vertex(point);
         }
+        // MLEADER is open-ended, so a click could otherwise still be accepted
+        // after the terminal text was submitted. The text closes the point run:
+        // only Confirm (or Esc) is left, never another silent extra vertex.
+        if self.kind == DrawToolKind::MLeader && self.text.is_some() {
+            return Err(CadError::InvalidInput(
+                "draw kind 'mleader' already has its text; press Enter to confirm or Esc to \
+                 cancel"
+                    .into(),
+            ));
+        }
         let plan = self.capture_plan();
         let captures_picks = self.kind.picked_step_count() > 0 || self.kind.has_mixed_first_step();
         // Only a kind that captures entity picks reports the "ready" reason: for a

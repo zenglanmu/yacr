@@ -359,6 +359,15 @@ pub(crate) fn edit_leader_lines(
         MLeaderEditAction::Remove { line_index } => {
             remove_leader_line(leader, *line_index).map(Some)
         }
+        MLeaderEditAction::AddVertex {
+            line_index,
+            vertex_index,
+            vertex,
+        } => add_leader_vertex(leader, *line_index, *vertex_index, *vertex),
+        MLeaderEditAction::RemoveVertex {
+            line_index,
+            vertex_index,
+        } => remove_leader_vertex(leader, *line_index, *vertex_index),
         MLeaderEditAction::SetPathType {
             line_index,
             path_type,

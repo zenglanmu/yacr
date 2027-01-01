@@ -2,6 +2,7 @@
 import {
   BLOCK_TEXT_PROMPT_KEY,
   INSERT_BLOCK_TEXT_PROMPT_KEY,
+  MLEADER_NEXT_OR_TEXT_PROMPT_KEY,
   MTEXT_STEP_PROMPT_KEY,
   TEXT_STEP_PROMPT_KEY,
 } from '../tools/text.ts';
@@ -84,14 +85,14 @@ export const TOOL_READY_PROMPTS: Readonly<Record<string, string>> = Object.freez
   // "the next step is the text" override, with MTEXT's own multiline wording. The
   // input mode still comes from the host's `awaiting_text` alone.
   'draw.mtext': MTEXT_STEP_PROMPT_KEY,
-  // MLEADER's complement is its two points plus its text. Once the landing pick
-  // is captured the capture is complete but the host may not have raised
-  // `awaiting_text` yet, and the shared dimension copy ("Dimension defined") would
-  // be false for a leader. This names the step that really comes next — the text
-  // — without opening it: the **input mode** still comes from the host flag alone
-  // (see [`toolStepPromptKey`]), so the field never appears before the host says
-  // so.
-  'draw.mleader': 'tool.prompt.mleader.type_text',
+  // MLEADER's free-point run is open-ended: the arrow first, further points as
+  // bends, the last point as the landing, then the text. Once the two-point
+  // minimum is captured further clicks are still accepted while the text step is
+  // open, so the ready copy names both actions (another leader point, or the
+  // annotation text) instead of claiming only the text remains. The **input
+  // mode** still comes from the host flag alone (see [`toolStepPromptKey`]), so
+  // the field never appears before the host says so.
+  'draw.mleader': MLEADER_NEXT_OR_TEXT_PROMPT_KEY,
   // INSERT's complement is its single insertion point, so "ready" is the state
   // between the pick and the name. No block has been resolved at that point — the
   // user has not typed a name yet — so neither the shared dimension copy

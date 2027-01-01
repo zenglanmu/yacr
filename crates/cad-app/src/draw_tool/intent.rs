@@ -589,17 +589,25 @@ pub enum DrawIntent {
         opposite: Point3,
         text: String,
     },
-    /// MLEADER: place `text` on a straight-line leader from `arrow` to the
-    /// `landing` content-connection point (ADR 0019 decision F.2, P7c).
+    /// MLEADER: place `text` on a leader from `arrow` through the optional
+    /// `bends` to the `landing` content-connection point (ADR 0019 decision F.2,
+    /// P7c; multi-vertex capture R61).
     ///
-    /// The two points are exactly the two clicks, in order; the dogleg start, the
-    /// dogleg/arrow/text sizes and the attachments are the command layer's
-    /// derivation from the resolved `MLeaderStyle` table (`MultiLeaderGeometry::created`),
-    /// so the intent never carries a style value and cannot contradict the table.
-    /// The text is validated at capture time (non-empty, at most
-    /// [`super::MAX_TOOL_TEXT_CHARS`] characters) and re-validated by the command.
+    /// The captured points arrive exactly as clicked, in order: first point
+    /// `arrow`, last point `landing`, the points between them `bends`. An empty
+    /// `bends` list is the legacy two-click arrow→landing leader (the intent the
+    /// old `Exact(2)` capture produced) and maps to a `bends: None` payload, so
+    /// its geometry and diagnostics stay byte-for-byte the old rule. No style
+    /// value rides the intent: the dogleg start, the dogleg/arrow/text sizes and
+    /// the attachments are the command layer's derivation from the resolved
+    /// `MLeaderStyle` table (`MultiLeaderGeometry::created_with_vertices`), and
+    /// the path type follows the resolved style (the interactive tool has no
+    /// `PATHTYPE` option). The text is validated at capture time (non-empty, at
+    /// most [`super::MAX_TOOL_TEXT_CHARS`] characters) and re-validated by the
+    /// command.
     MLeader {
         arrow: Point3,
+        bends: Vec<Point3>,
         landing: Point3,
         text: String,
     },

@@ -34,6 +34,29 @@
 //! line is refused by name (`mleaderedit.last_line`), because
 //! [`MultiLeaderGeometry::new`] requires at least one line.
 //!
+//! ## `MLEADEREDIT ADDVERTEX <line> <index> <x> <y>` / `REMOVEVERTEX <line> <index>`
+//!
+//! Per-**vertex** edits of one leader line's stored path
+//! `[arrow, bends…, dogleg_start]`, never whole lines (`ADD`/`REMOVE` keep that
+//! meaning). `ADDVERTEX` inserts one finite, coplanar bend at a 0-based index in
+//! `1..=len-1` (strictly after the arrow, at/before the derived dogleg start);
+//! `REMOVEVERTEX` removes one **interior** vertex. The first (arrow) and last
+//! (derived dogleg start) vertices are structural and refused by name
+//! (`mleaderedit.vertex_endpoint`): the dogleg start is what connects to the
+//! root's landing point and text, so removing a middle vertex reconnects its
+//! neighbours — when it was the last bend, the previous bend now connects
+//! directly to the dogleg start — while the root landing, dogleg start and text
+//! stay unchanged. Both edits rebuild through [`MultiLeaderGeometry::new`], so
+//! the display follows the line's own path type with the creation rule
+//! (`LINE` polyline through the vertices; `SPLINE` B-spline with degree
+//! `min(3, n-1)`). Refusals: `mleaderedit.vertex` (non-finite),
+//! `mleaderedit.plane` (off the line plane), `mleaderedit.vertex_index`
+//! (insert index outside `1..=len-1`), `mleaderedit.vertex_endpoint` (removing
+//! the arrow or dogleg start), `mleaderedit.vertex_degenerate` (a new
+//! consecutive coincidence) and `mleaderedit.vertex_budget` (above the
+//! 1024-vertex model bound; the creation budget of 64 stays the creation input
+//! bound).
+//!
 //! ## `MLEADEREDIT PATHTYPE <index> LINE|SPLINE|INVISIBLE`
 //!
 //! Sets one line's **own** path type (`LEADER_LINE 170`) and stamps override word
@@ -134,9 +157,11 @@ mod add_leader_line;
 mod mleader_collect;
 mod mleader_edit_eps;
 mod set_leader_text;
+mod vertex_edit;
 pub(crate) use add_leader_line::{
     add_leader_line, has_reserved_breaks, parts_of, remove_leader_line, reserved_is_empty,
 };
 pub(crate) use mleader_collect::{edit_leader_lines, move_annotation, resolve_leader};
 pub(crate) use mleader_edit_eps::{invalid, unsupported, ResolvedLeader, MLEADER_EDIT_EPS};
 pub(crate) use set_leader_text::set_leader_text;
+pub(crate) use vertex_edit::{add_leader_vertex, remove_leader_vertex};

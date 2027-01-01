@@ -60,9 +60,10 @@ pub(crate) fn invalid_mleader_edit_argument_reason(selector: &str, text: &str) -
         (
             "mleaderedit.argument",
             "`MLEADEREDIT ADD <x> <y>`, `MLEADEREDIT REMOVE <0-based line index>`, `MLEADEREDIT \
-             PATHTYPE <index> LINE|SPLINE|INVISIBLE`, `MLEADEREDIT ARROWSIZE <index> <positive \
-             size>`, `MLEADEREDIT BYSTYLE <index> PATH|ARROW` or `MLEADEREDIT TEXT <annotation \
-             text>`",
+             ADDVERTEX <line index> <0-based vertex insertion index> <x> <y>`, `MLEADEREDIT \
+             REMOVEVERTEX <line index> <0-based interior vertex index>`, `MLEADEREDIT PATHTYPE \
+             <index> LINE|SPLINE|INVISIBLE`, `MLEADEREDIT ARROWSIZE <index> <positive size>`, \
+             `MLEADEREDIT BYSTYLE <index> PATH|ARROW` or `MLEADEREDIT TEXT <annotation text>`",
         )
     };
     format!(

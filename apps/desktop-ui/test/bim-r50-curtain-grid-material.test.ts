@@ -13,7 +13,7 @@
 // longer than 64 code points; the host owns `curtaingrid.material` and the
 // panel model validates it too (including refusing material when panel is
 // absent, which the grammar still admits). The catalogs add
-// `bim.curtaingrid.material` with the extended hint (11545 keys in both
+// `bim.curtaingrid.material` with the extended hint (11546 keys in both
 // catalogs). This file covers the grammar matrix, BIM-domain admission, wire
 // text and catalog contracts; the panel helper's `curtainGridCommand` output
 // is covered by the UI agent's panel tests.
@@ -217,11 +217,11 @@ test('round-50 MATERIAL tail keeps typed keyword, material and name case on the 
   );
 });
 
-test('the round-50 material key and extended hint carry exact bilingual copy with 11545 keys', async () => {
+test('the round-50 material key and extended hint carry exact bilingual copy with 11546 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11545, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11545, 'en key count');
+  assert.equal(Object.keys(zh).length, 11546, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11546, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(
     Object.keys(zh).filter(key => key.startsWith('bim.curtaingrid.')).length,

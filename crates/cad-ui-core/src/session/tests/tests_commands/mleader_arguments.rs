@@ -33,6 +33,7 @@ pub(crate) use fresh_session::{
     mleader_argument_is_the_creation_line_with_an_optional_option_prefix,
     mleader_argument_path_takes_a_bounded_multi_vertex_point_list,
     mleaderalign_argument_is_a_mode_and_an_optional_positive_spacing,
+    mleaderedit_argument_adds_and_removes_single_vertices,
     mleaderedit_argument_adds_at_a_point_or_removes_a_zero_based_index,
     mleaderedit_argument_sets_and_clears_one_lines_own_overrides,
     mleaderedit_argument_text_takes_the_annotation_remainder,

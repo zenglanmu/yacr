@@ -326,7 +326,7 @@ impl Application {
                 code: "mleader.vertices".into(),
                 message: format!(
                     "MLEADER: the created leader line has {vertex_count} vertices (the captured \
-                     arrow, {} typed bend(s) and the derived dogleg start), stored verbatim in \
+                     arrow, {} bend(s) and the derived dogleg start), stored verbatim in \
                      LEADER_LINE, and the {} path ({}) draws {shape}",
                     vertex_count - 2,
                     options.path.token(),

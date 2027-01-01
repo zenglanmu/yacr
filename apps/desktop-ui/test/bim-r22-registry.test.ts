@@ -154,8 +154,8 @@ test('LEGENDREFRESH is suggested by prefix and marked supported', () => {
 test('the round-22 label reuses an existing key and adds no catalog entries', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11545, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11545, 'en key count');
+  assert.equal(Object.keys(zh).length, 11546, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11546, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh[ROW.labelKey], '图例', 'the reused zh-CN legend label');
   assert.equal(en[ROW.labelKey], 'Legends', 'the reused en legend label');

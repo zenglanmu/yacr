@@ -248,6 +248,34 @@ pub enum MLeaderEditAction {
     /// `MLEADEREDIT REMOVE <index>`: remove one leader line by its 0-based index
     /// in the leader's stored line list.
     Remove { line_index: usize },
+    /// `MLEADEREDIT ADDVERTEX <line> <index> <x> <y>`: insert one finite vertex
+    /// at the 0-based `vertex_index` of the addressed line's stored vertex
+    /// list. The insertion point must lie strictly between the arrow (index 0)
+    /// and the derived dogleg start (the last vertex): the arrow, the dogleg
+    /// start and the root's landing point stay fixed, so the typed pair is a
+    /// real bend on the leader path (never a new arrow, landing or dogleg).
+    /// `vertex_index` is the position the new vertex takes (the old vertex at
+    /// that index and every later one shift right); `1..=len-1` is the valid
+    /// range. The typed coordinate is on the flat work plane (`z = 0`) and must
+    /// match the line's plane. A count above `1024` vertices, a non-finite point
+    /// or a consecutive coincidence is a named refusal and writes nothing.
+    AddVertex {
+        line_index: usize,
+        vertex: Point3,
+        vertex_index: usize,
+    },
+    /// `MLEADEREDIT REMOVEVERTEX <line> <index>`: remove one **interior** vertex
+    /// by its 0-based index. The first (arrow) and the last (derived dogleg
+    /// start) vertices are structural and are refused by name
+    /// (`mleaderedit.vertex_endpoint`): removing them would change the arrow
+    /// position or the dogleg/landing connection, not a bend. Removing an
+    /// interior vertex reconnects its two neighbours (including the segment
+    /// into the dogleg start); the root's landing point and the text stay put.
+    /// The line never drops below its two structural vertices.
+    RemoveVertex {
+        line_index: usize,
+        vertex_index: usize,
+    },
     /// `MLEADEREDIT PATHTYPE <index> LINE|SPLINE|INVISIBLE`: set one line's own
     /// path type (`LEADER_LINE 170`) and stamp override word bit `1`, so the line
     /// keeps that path even when the entity/style value differs.
@@ -283,6 +311,8 @@ impl MLeaderEditAction {
         match self {
             Self::Add { .. } => "ADD",
             Self::Remove { .. } => "REMOVE",
+            Self::AddVertex { .. } => "ADDVERTEX",
+            Self::RemoveVertex { .. } => "REMOVEVERTEX",
             Self::SetPathType { .. } => "PATHTYPE",
             Self::SetArrowheadSize { .. } => "ARROWSIZE",
             Self::ClearOverride { .. } => "BYSTYLE",
