@@ -210,6 +210,8 @@ mod app_layout_viewport_frames;
 // The Wave 27 read-only AutoCAD 2026 reports (`RECOVER`, `RECOVERALL`,
 // `PURGEAECDATA`, `SHOWURLS`).
 mod app_recovery;
+// The bounded block-definition editor (`BEDIT`/`-BEDIT`/`BCLOSE`).
+mod app_block_edit;
 // The bounded 2D in-place block-reference edit (`REFEDIT`/`REFSET`/`REFCLOSE`).
 mod app_refedit;
 mod app_reports;
@@ -368,8 +370,8 @@ pub use command_payload::{
     AttributeCommand, AttributeDefinitionCommand, AttributeDisplayMode, AttributeEditCommand,
     AttributeEditScope, AttributeImportCommand, AttributeImportRow, AttributeManagerApplyCommand,
     AttributeManagerEditCommand, AttributeManagerRemoveCommand, AttributeOrderCommand,
-    AttributeSyncCommand, CenterArm, CenterEditPayload, CenterLineCommand, CenterMarkCommand,
-    ChangePropertiesRequest, ClipCommand, CommandPayload, ComponentPatternInput,
+    AttributeSyncCommand, BCloseOption, CenterArm, CenterEditPayload, CenterLineCommand,
+    CenterMarkCommand, ChangePropertiesRequest, ClipCommand, CommandPayload, ComponentPatternInput,
     ComponentPatternMode, DashLayerOps, DeclaredUnits, DimEditCommand, DimJogLineCommand,
     DimOverrideCommand, DimStyleCommand, DimTextEditCommand, DimensionBatchPayload,
     DimensionChainCommand, DisplayCommand, DwgPropsCommand, EdgeColorCommand, EntityPropertyWrite,

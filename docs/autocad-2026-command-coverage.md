@@ -496,7 +496,7 @@
 | `-ATTEDIT` | 完整实现 | `ATTEDIT` 的命令行拼写，作用于该块全部 INSERT。 |
 | `-ATTEXT` | 部分实现 | 具名拒绝（`-attext.unsupported`）：本构建的经典提取走 `ATTEXT` / `-EATTEXT` / `EATTEXT` typed 行；`-ATTEXT` 保持具名拒绝（本构建不提供 `-ATTEXT` 的 typed 语法，避免第二条提取路径）。 |
 | `-BCPARAMETER` | 部分实现 | 具名拒绝（`-bcparameter.unsupported`）：本构建无动态块参数模型；命令行拼写。 |
-| `-BEDIT` | 部分实现 | 具名拒绝（`-bedit.unsupported`）：本构建无块编辑器；命令行拼写。 |
+| `-BEDIT` | 部分实现 | `-BEDIT <块名>`：`BEDIT` 的命令行拼写，同一实现/会话与拒绝；裸 `-BEDIT` 按 `bedit.needs_block` 拒绝。 |
 | `-BLOCK` | 已实现 | `BLOCK` 的命令行拼写；同一实现/写入路径。 |
 | `-BOUNDARY` | 完整实现 | 一个内部点 → 每个发现的闭合环一条闭合非关联多段线（含嵌套岛）；边界仅整实体圆/完整椭圆/闭合多段线、同 `+Z` 平面；**选项（载荷携带）**：`Boundary set` 用命名实体子集替换全图自动发现（校验直取/模型空间/可见/闭合候选；空集 `boundary.set_empty`、非候选 `boundary.set_not_candidate`，**绝不悄悄放宽回全图**），`Island detection` 开启时外层与每个内层各写一条折线并用 `boundary.islands` 明说「闭合折线不能携带孔洞列表，外层/孔洞关系仅由该诊断表达」，关闭时只写外层并把每个被跳过的内层逐条具名（`boundary.island_detection_off`）；整组环一条事务/一步撤销，源实体保留 |
 | `-BREPLACE` | 部分实现 | 具名拒绝（`-breplace.unsupported`）：BREPLACE 的命令行拼写。 |
@@ -663,13 +663,13 @@
 | `BATTORDER` | 完整实现 | 写属性定义顺序并显式重写到引用；裸命令报告；constant 定义位置固定（移动即 `attribute.constant_order` 拒绝且不写）；一条事务/一步撤销。 |
 | `BAUTHORPALETTE` | 部分实现 | 具名拒绝（`bauthorpalette.unsupported`）：本构建无块编辑器。 |
 | `BAUTHORPALETTECLOSE` | 部分实现 | 具名拒绝（`bauthorpaletteclose.unsupported`）：本构建无块编辑器。 |
-| `BCLOSE` | 部分实现 | 具名拒绝（`bclose.unsupported`）：本构建无块编辑器。 |
+| `BCLOSE` | 部分实现 | `BCLOSE SAVE|DISCARD`：关闭有界块定义编辑会话（裸 `bclose.needs_option`、无会话 `bclose.no_session`）。`SAVE` 一条事务/一步撤销：成员几何/图层/绘图次序/变更的渲染属性写回，删除工作副本的成员移出，会话期间新建的模型空间实体并入块，工作副本删除，块行替换（成员表 + 动态可见性描述符按存活成员裁剪，只读动态参数保留），`BlockPatch` 的 before/after 进历史；`INSERT` 实例经同一 `ChangeSet` 的成员行更新失效重建。`DISCARD` 删除工作副本且定义不变（新画实体留在模型空间）。会话期间块定义被其它命令重定义按 `bclose.block_changed` 拒绝且保留会话；`SAVE` 期间的活动会话阻止 `SAVE`（`bedit.save_blocked`）；Work-only。边界：无独立编辑空间/参照淡显；块定义格式不变（无新 `.ymodel` minor） |
 | `BCONSTRUCTION` | 部分实现 | 具名拒绝（`bconstruction.unsupported`）：本构建无动态块构造几何。 |
 | `BCOUNT` | 完整实现 | 只读：统计**整图**（模型空间 + 各图纸布局）顶层块参照实例数，按块名分组；选择集非空时只统计所选块参照（非块对象按名忽略）；块定义内嵌套参照按名报告不计数（与 AutoCAD 的 BCOUNT 限制一致）；无 Select objects 交互提示（ADR 全局范围）；无事务/修订/历史。 |
 | `BCPARAMETER` | 部分实现 | 具名拒绝（`bcparameter.unsupported`）：本构建无动态块参数模型。 |
 | `BCYCLEORDER` | 部分实现 | 具名拒绝（`bcycleorder.unsupported`）：本构建无动态块夹点模型。 |
 | `BDETECT` | 部分实现 | 具名拒绝（`bdetect.unsupported: this build has no object-detection model`）。 |
-| `BEDIT` | 部分实现 | 具名拒绝（`bedit.unsupported`）：本构建无块编辑器。 |
+| `BEDIT` | 部分实现 | `BEDIT <块名>`（精确→大小写不敏感唯一；未知 `bedit.unknown_block`、同名歧义 `bedit.ambiguous_block`、裸 `bedit.needs_block`、非法名 `bedit.invalid_name`）：按名打开一个块定义的有界编辑会话——把该定义的**全部**成员按原块坐标克隆进模型空间（一条事务/一步撤销；保留图层与渲染属性；嵌套 INSERT 按引用原样复制），选中副本；会话记录块 id/名、定义快照、副本→成员映射、打开前实体 id 集。之后普通命令编辑/移动/删除副本（删副本=删成员），会话期间新建的模型空间实体（id ≥ BEDIT 时的实体分配水位）在 `SAVE` 时并入块。动态块保留可见性描述符与只读动态参数；自引用块 `bedit.self_reference`、xref 块 `bedit.xref_block_unsupported`、已有块编辑会话 `bedit.already_editing`、REFEDIT 激活 `bedit.refedit_active`（反向 `refedit.block_edit_active`）。Work-only。边界：无对话框、无独立编辑空间/参照淡显/隔离；实例在 `SAVE` 前仍画旧定义；新实体并入模型空间的坐标即块坐标 |
 | `BESETTINGS` | 部分实现 | 具名拒绝（`besettings.unsupported`）：本构建无块编辑器。 |
 | `BEXTEND` | 已实现 | 真实编辑：首个选中 INSERT 成员为边界；其余选中对象走与 `EXTEND` 同一条目标派发（LINE/ARC/椭圆弧/开放 SPLINE，闭合/多段线目标按名拒绝），拾取点为曲线终点；一条事务/一步撤销；无交互边界提示（全局范围）。 |
 | `BGRIPSET` | 部分实现 | 具名拒绝（`bgripset.unsupported`）：本构建无动态块参数模型。 |
@@ -693,8 +693,8 @@
 | `BREP` | 部分实现 | 具名拒绝（`brep.unsupported: this build has no 3D solid history/brep model`）。 |
 | `BREPLACE` | 部分实现 | 具名拒绝（`breplace.unsupported`）：需要两个块定义；无块替换编辑器。 |
 | `BROWSER` | 部分实现 | 具名拒绝（`browser.unsupported: the host owns this browser/store/chrome action`）。 |
-| `BSAVE` | 部分实现 | 具名拒绝（`bsave.unsupported`）：本构建无块编辑器。 |
-| `BSAVEAS` | 部分实现 | 具名拒绝（`bsaveas.unsupported`）：本构建无块编辑器。 |
+| `BSAVE` | 部分实现 | 具名拒绝（`bsave.unsupported`）：保存块定义但保持编辑需要第二条块行写入路径；本构建用 `BCLOSE SAVE`（写回并关闭）或 `BCLOSE DISCARD`。 |
+| `BSAVEAS` | 部分实现 | 具名拒绝（`bsaveas.unsupported`）：块另存为新定义需要第二条写入路径；本构建用 `BCLOSE SAVE` 写回当前定义。 |
 | `BSCALE` | 部分实现 | 具名拒绝（`bscale.unsupported`）：需要比例因子与插入参照；请对选中块参照用 SCALE。 |
 | `BSEARCH` | 部分实现 | 具名拒绝（`bsearch.unsupported: this build has no convert-to-block search model`）。 |
 | `BTABLE` | 部分实现 | 具名拒绝（`btable.unsupported`）：本构建无动态块查找表。 |
@@ -1574,15 +1574,15 @@
 | 102 | `BATTORDER` | 完整实现 | Specifies the order of attributes for a block. | 完整实现：写属性定义顺序并显式重写到引用；裸命令报告；constant 定义位置固定（`attribute.constant_order`）；一条事务/一步撤销。 |
 | 103 | `BAUTHORPALETTE` | 部分实现 | Opens the Block Authoring Palettes window in the Block Editor. | 具名拒绝（`bauthorpalette.unsupported`）：本构建无块编辑器。 |
 | 104 | `BAUTHORPALETTECLOSE` | 部分实现 | Closes the Block Authoring Palettes window in the Block Editor. | 具名拒绝（`bauthorpaletteclose.unsupported`）：本构建无块编辑器。 |
-| 105 | `BCLOSE` | 部分实现 | Closes the Block Editor. | 具名拒绝（`bclose.unsupported`）：无块编辑器。 |
+| 105 | `BCLOSE` | 部分实现 | Closes the Block Editor. | `BCLOSE SAVE|DISCARD`：关闭有界块定义编辑会话；`SAVE` 一条事务/一步撤销写回成员/并入新实体/删除工作副本/替换块行（动态可见性描述符裁剪、动态参数保留），实例经同一 `ChangeSet` 失效重建；`DISCARD` 删除副本且定义不变；`bclose.needs_option`/`no_session`/`block_changed`/`clone_failed`/`self_reference`/`order_exhausted` 按名拒绝零写入；Work-only。边界：无独立编辑空间/参照淡显。 |
 | 106 | `BCONSTRUCTION` | 部分实现 | Converts block geometry into construction geometry, which may be hidden or displayed. | 具名拒绝（`bconstruction.unsupported`）：本构建无动态块构造几何。 |
 | 107 | `BCOUNT` | 完整实现 | Creates a report of the number of instances of each block in a selection set or in the entire drawing. | 只读：统计**整图**（模型空间 + 各图纸布局）顶层块参照实例数，按块名分组；选择集非空时只统计所选块参照（非块对象按名忽略）；块定义内嵌套参照按名报告不计数（与 AutoCAD 的 BCOUNT 限制一致）；无 Select objects 交互提示（ADR 全局范围）；无事务/修订/历史。 |
 | 108 | `-BCPARAMETER` | 部分实现 | Applies constraint parameters to selected objects, or converts dimensional constraints to parameter constraints. | 具名拒绝（`-bcparameter.unsupported`）：本构建无动态块参数模型；命令行拼写。 |
 | 109 | `BCPARAMETER` | 部分实现 | Applies constraint parameters to selected objects, or converts dimensional constraints to parameter constraints. | 具名拒绝（`bcparameter.unsupported`）：本构建无动态块参数模型。 |
 | 110 | `BCYCLEORDER` | 部分实现 | Changes the cycling order of grips for a dynamic block reference. | 具名拒绝（`bcycleorder.unsupported`）：无动态块夹点模型。 |
 | 111 | `BDETECT` | 部分实现 | Displays the Detect palette where you can start object detection and manage the objects that are eligible for conversion. | 具名拒绝（`bdetect.unsupported: this build has no object-detection model`）。 |
-| 112 | `-BEDIT` | 部分实现 | Opens the block definition in the Block Editor from the Command prompt. | 具名拒绝（`-bedit.unsupported`）：同一拒绝的命令行拼写。 |
-| 113 | `BEDIT` | 部分实现 | Opens the block definition in the Block Editor. | 具名拒绝（`bedit.unsupported`）：无块编辑器。 |
+| 112 | `-BEDIT` | 部分实现 | Opens the block definition in the Block Editor from the Command prompt. | `-BEDIT <块名>`：`BEDIT` 的命令行拼写，同一实现/会话与拒绝；裸 `-BEDIT` 按 `bedit.needs_block` 拒绝。 |
+| 113 | `BEDIT` | 部分实现 | Opens the block definition in the Block Editor. | `BEDIT <块名>`：按名（精确→大小写不敏感唯一）打开块定义的有界编辑会话；成员全部克隆到模型空间（一条事务/一步撤销，保留图层/渲染属性，嵌套 INSERT 按引用），会话记录定义快照/副本→成员映射/打开前实体集；期间普通命令编辑副本，新画的模型空间实体在 `SAVE` 并入；动态块保留描述符与只读参数；`bedit.needs_block`/`unknown_block`/`ambiguous_block`/`invalid_name`/`self_reference`/`xref_block_unsupported`/`already_editing`/`refedit_active`/`clone_failed` 按名拒绝零写入；Work-only。边界：无对话框、无独立编辑空间/参照淡显；实例在 `SAVE` 前仍画旧定义。 |
 | 114 | `BESETTINGS` | 部分实现 | Displays the Block Editor Settings dialog box. | 具名拒绝（`besettings.unsupported`）：无块编辑器。 |
 | 115 | `BEXTEND` | 已实现 | Extends objects to blocks. | 首个选中 INSERT 成员为边界；其余目标走 `EXTEND` 同一条目标派发（LINE/ARC/椭圆弧/开放 SPLINE）；一条事务/一步撤销；无交互边界提示（全局范围）。 |
 | 116 | `BGRIPSET` | 部分实现 | Creates, deletes, or resets grips associated with a parameter. | 具名拒绝（`bgripset.unsupported`）：无动态块参数模型。 |
@@ -1609,8 +1609,8 @@
 | 137 | `-BREPLACE` | 部分实现 | At the Command prompt, replaces specified block references with a different block. | 具名拒绝（`-breplace.unsupported`）：BREPLACE 的命令行拼写。 |
 | 138 | `BREPLACE` | 部分实现 | Replaces specified block references with a different block. | 具名拒绝（`breplace.unsupported`）：需要两个块定义；无块替换编辑器。 |
 | 139 | `BROWSER` | 部分实现 | Launches the default web browser defined in your system's registry. | 具名拒绝（`browser.unsupported: the host owns this browser/store/chrome action`）。 |
-| 140 | `BSAVE` | 部分实现 | Saves the current block definition. | 具名拒绝（`bsave.unsupported`）：本构建无块编辑器。 |
-| 141 | `BSAVEAS` | 部分实现 | Saves a copy of the current block definition under a new name. | 具名拒绝（`bsaveas.unsupported`）：本构建无块编辑器。 |
+| 140 | `BSAVE` | 部分实现 | Saves the current block definition. | 具名拒绝（`bsave.unsupported`）：保存但不关闭需要第二条写入路径；用 `BCLOSE SAVE`（写回并关闭）。 |
+| 141 | `BSAVEAS` | 部分实现 | Saves a copy of the current block definition under a new name. | 具名拒绝（`bsaveas.unsupported`）：另存为新定义需要第二条写入路径；用 `BCLOSE SAVE`。 |
 | 142 | `BSCALE` | 部分实现 | Scales a block reference relative to its insertion point. | 具名拒绝（`bscale.unsupported`）：需要比例因子与插入参照；请对选中块参照用 SCALE。 |
 | 143 | `BSEARCH` | 部分实现 | Displays the Convert dialog box, which provides options to convert selected entities and identical instances into blocks. | 具名拒绝（`bsearch.unsupported: this build has no convert-to-block search model`）。 |
 | 144 | `BTABLE` | 部分实现 | Stores variations of a block in the Block Properties Table. | 具名拒绝（`btable.unsupported`）：本构建无动态块查找表。 |

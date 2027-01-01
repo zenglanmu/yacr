@@ -465,6 +465,11 @@ command_selector_contract! {
     // or discards. All four are Work-only; the last two also have typed option
     // argument forms (`REFSET ADD|REMOVE`, `REFCLOSE SAVE|DISCARD`).
     RefEdit => "REFEDIT", DashRefEdit => "-REFEDIT", RefSet => "REFSET", RefClose => "REFCLOSE",
+    // The bounded block-definition editor (Round 62): BEDIT/-BEDIT open one
+    // named block definition and BCLOSE saves or discards the session. All
+    // three are Work-only; BCLOSE also has a typed option form (`BCLOSE
+    // SAVE|DISCARD`).
+    BlockEdit => "BEDIT", DashBlockEdit => "-BEDIT", BlockEditorClose => "BCLOSE",
 }
 mod command_normalization_covers_every_variant;
 mod press_pull_routes_to_its_one_pick_tool_and_the_h;

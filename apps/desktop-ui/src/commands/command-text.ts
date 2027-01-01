@@ -228,6 +228,12 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // typed spelling (the selector stays upper-cased).
   WBLOCK: () => true,
   '-WBLOCK': () => true,
+  // `BEDIT`/`-BEDIT` carry a block name: the exact spelling is significant for
+  // the block-table lookup, so the tail keeps its typed case (the selector
+  // stays upper-cased). `BCLOSE`'s SAVE/DISCARD is matched case-insensitively
+  // by the host, so it needs no case-preserving tail.
+  BEDIT: () => true,
+  '-BEDIT': () => true,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,
   // Classic attribute extraction: the output path, the `TEMPLATE <path>` tail

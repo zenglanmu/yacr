@@ -102,6 +102,7 @@ mod close;
 mod similarity_inverse;
 mod similarity_tolerance;
 mod working_set;
+pub(crate) use close::planned_member_draw_orders;
 pub(crate) use similarity_inverse::{
     capture_before, expected_block_members, patches_after, require_none, similarity_inverse,
     CapturedChange,

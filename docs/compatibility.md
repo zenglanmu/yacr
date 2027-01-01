@@ -1398,9 +1398,9 @@ feature 集相交、且经过源码核对的变更：
 | QLDETACHSET | **具名拒绝 v1（2026-11-09）**：`qldetchset.unsupported: this build has no QLEADER annotation-attachment model`；Viewer-legal | 无 QLEADER 注释附着模型：不能全局分离引线 | 拒绝，无写 |
 | `ARRAY` / `-ARRAY` / `ARRAYCLASSIC` | 部分实现 | 路由 + **键入形式** `ARRAY RECT <rows> <cols> <row-spacing> <col-spacing>` / `ARRAY POLAR <items> <fill-angle> <center-x> <center-y>`，写入规划器已读的同一会话通道并重派发既有载荷；三种拼写证明是同一命令（`array_router`）；拒绝 `array.count`/`array.spacing`/`array.angle`/`array.cap`（规划器常量）/`array.selection` | **关联性、`Levels`、旋转网格（`ANGLE`）、`Path` 无模型/无通道**；`ARRAYCLASSIC` 的旧式对话框属 chrome/全局 |
 | ARRAYEDIT | **具名拒绝 v1（2026-11-09）**：`arrayedit.unsupported: this build has no associative-array edit state`；Viewer-legal | 无关联阵列编辑状态：不能编辑阵列源对象 | 拒绝，无写 |
-| BEDIT | **具名拒绝 v1（2026-11-09）**：`bedit.unsupported: this build has no block editor`；Viewer-legal | 无块编辑器：不能打开块定义进行编辑 | 拒绝，无写 |
-| -BEDIT | **具名拒绝 v1（2026-11-09）**：`-bedit.unsupported: this build has no block editor`；Viewer-legal | 同一拒绝的命令行拼写；无块编辑器 | 拒绝，无写 |
-| BCLOSE | **具名拒绝 v1（2026-11-09）**：`bclose.unsupported: this build has no block editor`；Viewer-legal | 无块编辑器可关闭 | 拒绝，无写 |
+| BEDIT | **部分实现（有界块定义编辑会话，Round 62，2027-01-01）**：`BEDIT <块名>`；Work-only；见后文「BEDIT / BCLOSE」小节 | 无独立编辑空间/参照淡显；块定义被其它命令重定义时 `SAVE` 按名拒绝；无对话框 | 一条事务/一步撤销进入；拒绝零写入 |
+| -BEDIT | **部分实现（有界块定义编辑会话，Round 62）**：`-BEDIT <块名>` 与 `BEDIT` 同一实现/会话；Work-only；见后文「BEDIT / BCLOSE」小节 | 同 `BEDIT` | 同 `BEDIT` |
+| BCLOSE | **部分实现（有界块定义编辑会话，Round 62）**：`BCLOSE SAVE|DISCARD`；Work-only；见后文「BEDIT / BCLOSE」小节 | 无独立编辑空间；`SAVE` 前实例仍画旧定义 | `SAVE` 一条事务/一步撤销；`DISCARD` 删除工作副本；拒绝零写入 |
 | BCYCLEORDER | **具名拒绝 v1（2026-11-09）**：`bcycleorder.unsupported: this build has no dynamic-block grip model`；Viewer-legal | 无动态块夹点模型：不能改变夹点循环顺序 | 拒绝，无写 |
 | BGRIPSET | **具名拒绝 v1（2026-11-09）**：`bgripset.unsupported: this build has no dynamic-block parameter model`；Viewer-legal | 无动态块参数模型：不能创建/删除/重置参数夹点 | 拒绝，无写 |
 | BESETTINGS | **具名拒绝 v1（2026-11-09）**：`besettings.unsupported: this build has no block editor`；Viewer-legal | 无块编辑器设置对话框 | 拒绝，无写 |
@@ -2370,8 +2370,8 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `ADDSELECTED` | **完整实现**（后续 Wave 26 落地） | 点锚定型 LINE/CIRCLE/ARC/POLYLINE/INSERT/POINT/TEXT/MTEXT 新建，保留五项属性；一条事务/一步撤销 | 其它种类按名拒绝；仅模型空间 |
 | `WBLOCK` | **部分实现（具名拒绝）**：`wblock.unsupported: writing a block definition to a separate drawing file is not implemented` | 同上 |
 | `-WBLOCK` | **部分实现（具名拒绝）**：`-wblock.unsupported: writing a block definition to a separate drawing file is not implemented` | 同上 |
-| `BSAVE` | **部分实现（具名拒绝）**：`bsave.unsupported: this build has no block editor` | 同上 |
-| `BSAVEAS` | **部分实现（具名拒绝）**：`bsaveas.unsupported: this build has no block editor` | 同上 |
+| `BSAVE` | **部分实现（具名拒绝）**：`bsave.unsupported: this build has no block editor` | 保存块定义但保持编辑需要第二条块行写入路径；用 `BCLOSE SAVE`（写回并关闭）或 `DISCARD` |
+| `BSAVEAS` | **部分实现（具名拒绝）**：`bsaveas.unsupported: this build has no block editor` | 块另存为新定义需要第二条写入路径；用 `BCLOSE SAVE` |
 | `CHSPACE` | 完整实现 | 模型↔图纸按**活动视口已解析变换**（`to_paper`/`to_model`，与显示同一解析）改写几何并重指 space，一条事务/一步撤销 | 无可用视口（`chspace.no_viewport`/`unsupported_viewport`）、视口实体、跨空间混合选择、块内成员、标注（本构建无关联模型，`chspace.dimension_not_associative`）、无法精确变换的种类（`MULTILEADER`/`SHAPE`/`OPAQUE`/`COMPOUND`）逐条具名拒绝且不写 |
 
 ### 2026-11-09 Wave 5 扩展命令（属性 + 外部参照）
@@ -3279,6 +3279,13 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `REFEDIT`/`-REFEDIT` | **完整实现** | 仅接受一个直接可寻址、相似变换（均匀缩放+旋转+平移、非镜像）的模型空间 INSERT；把**可见**块成员按 INSERT 变换克隆到模型空间（一条事务），源 INSERT 进入会话隐藏集；选择变为克隆。`refedit.selection`/`nested`/`not_insert`/`non_uniform`/`active`/`block_missing`/`clone_failed`/`order_exhausted` 等具名拒绝；嵌套 INSERT 成员按引用保留（合成放置/逆变换写回），嵌套实例选择 `refedit.nested` 拒绝 | 全局范围：参照淡显/锁定显示概念（其他宿主对象仍可选，REFSET 是显式选择）、交互拾取提示/对话框、外部参照编辑子系统（本构建无 xref 编辑会话）。隐藏的动态可见性成员不提取、不改写且描述符保留；只在应用层阻止 QSAVE（`refedit.save_blocked`）；会话状态不可撤销（撤销删光克隆会清理会话并恢复源可见性） |
 | `REFSET` | **完整实现** | `ADD|REMOVE`（裸=ADD）把当前选择加入/移出工作集；会话状态、不写图/不升修订/不入历史；`refedit.no_session`/`selection_empty`/`nested` 拒绝；自引用块实例拒绝；重复 ADD/REMOVE 是计数为 0 的空操作 | 交互拾取提示属全局范围；ADD 的宿主对象在 SAVE 时是**移入**块（同 id），REMOVE 在 SAVE 时删除原成员、模型空间副本保留——这是 AutoCAD 的 ADD 语义，不是缺口 |
 | `REFCLOSE` | **完整实现** | `SAVE` 逆变换把工作集写回块定义：成员几何、**图层**（取克隆）、**绘图次序**（克隆相对序在既有成员槽位上置换）、变更的**渲染属性**；新增宿主对象移入块、移出成员删除并从动态可见性描述符剪除其 id；删除克隆，一条事务/一步撤销。`DISCARD` 删除克隆且块定义不变；`refclose.needs_option` 拒绝裸命令 | 交互式 Save/Discard 提示属全局范围；外部参照编辑子系统未建模（构建级范围）；无参照文件回写（本构建无 xref 编辑） |
+### 2027-01-01 BEDIT / BCLOSE（有界块定义编辑，Round 62）
+
+| 命令 | 状态 | 当前行为 | 剩余边界 |
+| --- | --- | --- | --- |
+| `BEDIT`/`-BEDIT` | **部分实现（有界）** | `BEDIT <块名>`（`-BEDIT` 同一实现；裸命令 `bedit.needs_block`）。按名解析：精确匹配优先，其次 ASCII 大小写不敏感且唯一（未知 `bedit.unknown_block`，同名歧义 `bedit.ambiguous_block`，多行/超长 `bedit.invalid_name`）。打开一个块定义的有界编辑会话：把该定义的**全部**成员实体按原块坐标克隆进模型空间（一条事务/一步撤销；保留图层与渲染属性），选择变为副本。会话状态记录块 id/名、定义及元数据快照、副本→成员映射、打开前实体 id 集；之后普通命令编辑/移动/删除副本（删副本=SAVE 时删成员），会话期间新建的模型空间实体（id 不低于 BEDIT 时记录的实体分配水位，因此 UNDO/REDO 恢复的旧行不会被并入）在 SAVE 时并入块。动态块保留可见性描述符与只读动态参数；嵌套 INSERT 成员按引用原样复制（不打开嵌套）。拒绝：自引用块 `bedit.self_reference`、xref 块 `bedit.xref_block_unsupported`、已有块编辑会话 `bedit.already_editing`、REFEDIT 激活 `bedit.refedit_active`（反向 `refedit.block_edit_active`）。Work-only。 | 无块编辑器对话框/独立编辑空间/参照淡显或锁定/隔离：宿主对象与块实例保持可见可选，实例在 `SAVE` 前仍画旧定义，副本覆盖在定义坐标；空块可直接打开（不建事务）。 |
+| `BCLOSE` | **部分实现（有界）** | `BCLOSE SAVE|DISCARD`（裸命令 `bclose.needs_option`，无会话 `bclose.no_session`）。`SAVE` 一条事务/一步撤销写回：成员几何（同块坐标）、图层、按槽位置换的绘图次序、变更的渲染属性；删除副本的成员移出并从动态可见性描述符剪除，新画实体并入（块相对次序追加在存活成员之后）；删除全部工作副本；块行以 before/after `BlockPatch` 进历史；`INSERT` 实例经同一 `ChangeSet` 的成员行更新失效重建。`DISCARD` 删除工作副本、定义不变、新画实体留在模型空间（无副本时无事务）。块定义在会话期间被其它命令重定义时 `SAVE` 按 `bclose.block_changed` 拒绝且保留会话；工作副本不在模型空间/成员行缺失 `bclose.clone_failed`；新实体自引用 `bclose.self_reference`。活动会话期间 `SAVE` 被 `bedit.save_blocked` 拒绝。Work-only。 | 撤销 `BEDIT` 会清掉会话（会话本身不可撤销）；撤销 `BCLOSE SAVE` 恢复保存前块定义与模型空间工作副本但不复活会话；块定义/成员格式不变（不新增 `.ymodel` minor）。 |
+
 ### 2026-11-12 TEXTALIGN 15 模式 + DISTRIBUTE
 
 | 命令 | 状态 | 当前行为 | 剩余边界 |

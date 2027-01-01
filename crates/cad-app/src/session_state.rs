@@ -55,6 +55,9 @@ mod pickadd;
 // The bounded session-only in-place block edit (`REFEDIT`), split out so this
 // file stays inside the code-size ceiling.
 mod refedit;
+// The bounded session-only block-definition edit (`BEDIT`), split out for the
+// same reason.
+mod block_edit;
 // The `SELECTIONCYCLING` session variable (overlapping-object badge and the
 // Ctrl+W off/remembered toggle), split out so this file stays inside the
 // code-size ceiling.
@@ -84,6 +87,7 @@ use crate::selection::SelectionSet;
 use crate::tool_state::{DrawCapture, ToolSnapshot, ToolState};
 use crate::view_states::ViewStates;
 use crate::{AppMode, CommandId};
+pub use block_edit::{BlockEditActive, BlockEditMember, BlockEditSession};
 pub use clipboard::ClipboardEntry;
 pub use drafting_extras::{ChamferMethod, DraftingExtras, IsoPlane, WipeoutFrames};
 pub use dyn_settings::{parse_dyn_input_setting, DynInputSetting, DynInputSettings};

@@ -211,6 +211,7 @@ mod assembly_mirror;
 mod attribute_commands;
 mod audit;
 mod block_attribute_status;
+mod block_edit;
 mod block_insert;
 mod camera_tool;
 mod chrome_commands;

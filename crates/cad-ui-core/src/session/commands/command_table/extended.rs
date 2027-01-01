@@ -190,15 +190,13 @@ pub(super) const ROWS: &[Row] = &[
         "ARRAYEDIT",
         CommandId::Extended(ExtendedCommandId::ArrayEdit),
     ),
-    ("BEDIT", CommandId::Extended(ExtendedCommandId::BlockEditor)),
-    (
-        "-BEDIT",
-        CommandId::Extended(ExtendedCommandId::DashBlockEditor),
-    ),
-    (
-        "BCLOSE",
-        CommandId::Extended(ExtendedCommandId::BlockEditorClose),
-    ),
+    // The bounded block-definition editor (Round 62; these three used to be
+    // stable named refusals and are now real Work-only commands): BEDIT/-BEDIT
+    // open one named block definition and BCLOSE saves or discards the session.
+    // `BCLOSE SAVE|DISCARD` is the typed argument form of the selector.
+    ("BEDIT", CommandId::BlockEdit),
+    ("-BEDIT", CommandId::DashBlockEdit),
+    ("BCLOSE", CommandId::BlockEditorClose),
     (
         "BCYCLEORDER",
         CommandId::Extended(ExtendedCommandId::BCycleOrder),

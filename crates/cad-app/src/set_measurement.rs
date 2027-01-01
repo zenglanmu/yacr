@@ -1,9 +1,9 @@
-
 pub use session_state::{
-    parse_dyn_input_setting, BackendChoice, ChamferMethod, ClipboardEntry, DetailLevel,
-    DynInputSetting, DynInputSettings, IsoPlane, LayerDrawingSettings, LayoutViewportRef, ModifyOptions,
-    MultipleRepeat, MultipleTarget, PbrEnvironment, RefEditActive, RefEditMember, RefEditSession,
-    SessionState, ViewExtras, VisualStyleToken, WipeoutFrames, MULTIPLE_MAX_REPEATS,
+    parse_dyn_input_setting, BackendChoice, BlockEditActive, BlockEditMember, BlockEditSession,
+    ChamferMethod, ClipboardEntry, DetailLevel, DynInputSetting, DynInputSettings, IsoPlane,
+    LayerDrawingSettings, LayoutViewportRef, ModifyOptions, MultipleRepeat, MultipleTarget,
+    PbrEnvironment, RefEditActive, RefEditMember, RefEditSession, SessionState, ViewExtras,
+    VisualStyleToken, WipeoutFrames, MULTIPLE_MAX_REPEATS,
 };
 
 #[cfg(test)]

@@ -104,7 +104,7 @@ test('round-28 command is host-admitted, catalogued, BIM-owned and in the argume
     true,
     'ASSEMBLYRENAME requires an argument',
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 441, 'the argument table now has 433 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 444, 'the argument table now has 433 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYRENAME');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'MULLION');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLIONH');
