@@ -324,8 +324,12 @@
 //! is not LINE/POLYLINE/ARC/CIRCLE), `dimbreak.space` (a crossing in another
 //! space than the dimension) and `dimbreak.no_intersection`. The command never
 //! deletes, trims or shortens the dimension entity and never modifies a
-//! crossing entity. Records are static (moving a crossing does not recompute
-//! the gaps; re-run DIMBREAK), persist as the sparse payload key `breaks`
-//! (`.ymodel` minor 127), and DXF/DWG export names the drop
-//! (`export.dimension.break_dropped`) while the content block keeps the split
-//! display lines.
+//! crossing entity. Since R62 each gap records the crossing entities it was
+//! computed from (`sources`, `.ymodel` minor 131); the shared drawing write
+//! path recomputes an associative gap in the same transaction when a crossing
+//! source is moved/edited/erased (`dimbreak.rebuilt`/`source_lost`/
+//! `source_no_intersection`/`source_unsupported`), while a gap without sources
+//! (every pre-R62 record) stays static. The records persist as the sparse
+//! payload key `breaks` (`.ymodel` minor 127; 131 with sources), and DXF/DWG
+//! export names the drop (`export.dimension.break_dropped`, no sources and no
+//! `ACAD_DIMASSOC`) while the content block keeps the split display lines.

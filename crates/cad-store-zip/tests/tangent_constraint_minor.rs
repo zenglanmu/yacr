@@ -104,7 +104,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn a_tangent_constraint_row_is_minor_eighty_six_and_round_trips() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 130);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 131);
     let bytes = write_bytes(&snapshot(Some(vec![
         tangent_row(),
         serde_json::json!({ "kind": "horizontal", "entities": [1] }),

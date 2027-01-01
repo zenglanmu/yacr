@@ -119,9 +119,10 @@ pub enum FieldKind {
     /// when there is no jog, so a pre-127 reader sees the exact earlier object.
     DimensionJog,
     /// `Vec<DimensionBreak>` (absent when empty or the minor-127 `DIMBREAK` gap
-    /// list: target line + world-space gap endpoints). The writer omits the key
-    /// when there are no breaks, so a pre-127 reader sees the exact earlier
-    /// object.
+    /// list: target line + world-space gap endpoints; minor 131 adds the
+    /// optional per-gap `sources` crossing-entity list inside each row). The
+    /// writer omits the key when there are no breaks and omits `sources` on a
+    /// static gap, so a pre-127 / pre-131 reader sees the exact earlier object.
     DimensionBreaks,
     /// `Vec<HatchLoop>` (boundary loops in hatch-plane 2D).
     HatchLoops,

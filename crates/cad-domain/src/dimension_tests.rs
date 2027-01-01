@@ -39,6 +39,9 @@ pub(crate) use dimdsep_replaces_the_decimal_separator::{
 pub(crate) use jog_break::{
     a_break_gap_splits_the_line_and_overlaps_are_refused,
     a_jog_splits_the_dimension_line_and_keeps_measurement_and_text,
+    associative_break_gaps_are_rebuilt_from_post_edit_sources,
+    break_gaps_record_their_crossing_sources_and_merge_overlapping_intervals,
+    break_sources_are_validated_bounded_and_survive_transforms,
     decorations_survive_a_style_rebuild_and_scale_with_the_transform,
     non_linear_and_picture_dimensions_refuse_decorations,
 };

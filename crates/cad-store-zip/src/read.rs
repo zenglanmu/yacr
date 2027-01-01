@@ -283,6 +283,7 @@ mod current_plot_style_gate;
 mod design_options_gate;
 mod dimension_arc_jog_gate;
 mod dimension_assoc_gate;
+mod dimension_break_sources_gate;
 mod dimension_jog_break_gate;
 mod dimension_text_format_gate;
 mod drawing_view_detail_section_gate;

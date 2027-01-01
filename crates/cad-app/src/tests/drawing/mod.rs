@@ -430,6 +430,7 @@ mod dimension_arc_jog;
 mod dimension_assoc;
 mod dimension_assoc_commands;
 mod dimension_assoc_sysvar;
+mod dimension_break_sources;
 mod dimension_chain;
 mod dimension_edit;
 mod dimension_edit_override;

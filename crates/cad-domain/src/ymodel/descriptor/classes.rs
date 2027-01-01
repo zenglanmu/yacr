@@ -175,7 +175,8 @@ pub const CLASSES: &[ClassDescriptor] = &[
             field("assoc", FieldKind::DimensionAssoc),
             // Minor 127: appended after `assoc` and omitted when there is no
             // jog / no break, so a dimension without decorations keeps its
-            // exact earlier object.
+            // exact earlier object. Minor 131 adds only the optional per-row
+            // `sources` key inside a `breaks` row (no new top-level field).
             field("jog", FieldKind::DimensionJog),
             field("breaks", FieldKind::DimensionBreaks),
         ],

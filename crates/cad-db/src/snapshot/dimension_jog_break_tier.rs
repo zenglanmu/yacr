@@ -20,6 +20,21 @@ impl DocumentSnapshot {
             .flat_map(|shard| &shard.elements)
             .any(|element| payload_has_dimension_line_decorations(&element.payload))
     }
+
+    /// Whether any element payload carries a `cad:Dimension` whose `breaks`
+    /// rows record the crossing entities they follow (`sources` inside a break
+    /// row, `.ymodel` minor 131).
+    ///
+    /// A pre-131 reader refuses the unknown `sources` row key, so the writer
+    /// stamps any document carrying one 131 and the read gate refuses a
+    /// lower-minor archive carrying one instead of silently dropping the
+    /// source link.
+    pub fn has_dimension_break_sources(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| payload_has_dimension_break_sources(&element.payload))
+    }
 }
 
 /// Whether a payload tree contains a `cad:Dimension` object with a `jog` or
@@ -41,6 +56,33 @@ fn payload_has_dimension_line_decorations(value: &serde_json::Value) -> bool {
             map.values().any(payload_has_dimension_line_decorations)
         }
         serde_json::Value::Array(items) => items.iter().any(payload_has_dimension_line_decorations),
+        _ => false,
+    }
+}
+
+/// Whether a payload tree contains a `cad:Dimension` whose `breaks` array has
+/// a row with a `sources` key (even an empty one: its presence is the tier
+/// evidence, since a pre-131 reader refuses the unknown row key).
+fn payload_has_dimension_break_sources(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.get("class").and_then(serde_json::Value::as_str) == Some("cad:Dimension") {
+                if map
+                    .get("breaks")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|rows| {
+                        rows.iter().any(|row| {
+                            row.as_object()
+                                .is_some_and(|object| object.contains_key("sources"))
+                        })
+                    })
+                {
+                    return true;
+                }
+            }
+            map.values().any(payload_has_dimension_break_sources)
+        }
+        serde_json::Value::Array(items) => items.iter().any(payload_has_dimension_break_sources),
         _ => false,
     }
 }

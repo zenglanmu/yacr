@@ -67,6 +67,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Associative DIMBREAK gap sources (`sources` on a `cad:Dimension` `breaks`
+    // row) are the newest tier (131): a pre-131 reader refuses the unknown row
+    // key and would drop the source link. Refuse first so any lower-minor
+    // archive carrying one reports the minor-131 tier.
+    super::dimension_break_sources_gate::reject_dimension_break_sources_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // Resolved field object references (`object_refs` on a `tables/fields.json`
     // field object) are the newest tier (130): a pre-130 reader refuses the unknown key and would drop the
     // referenced-object targets. Refuse first so any lower-minor archive

@@ -731,4 +731,13 @@
 /// every earlier field row keeps its exact payload and lower minor; a pre-130
 /// reader would refuse the unknown key, so the read gate refuses a lower-minor
 /// archive carrying it as `unsupported_minor`.
-pub const FORMAT_MINOR: u32 = 130;
+/// `131` adds the optional per-gap `sources` array on a `cad:Dimension`
+/// `breaks` row: the crossing entity ids (and crossing geometry kinds) the
+/// `DIMBREAK` gap was computed from, so the shared drawing write path
+/// recomputes the gap when a crossing source moves/edits (R62). The writer
+/// emits `sources` only for an associative gap, so a static gap row (and every
+/// earlier archive) keeps its exact pre-131 shape and lower minor; a pre-131
+/// reader would refuse the unknown key, so the read gate refuses a lower-minor
+/// archive carrying it as `unsupported_minor` instead of silently dropping the
+/// source link and freezing the gap.
+pub const FORMAT_MINOR: u32 = 131;

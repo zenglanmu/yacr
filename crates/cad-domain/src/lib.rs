@@ -77,9 +77,11 @@ pub use view::{
 #[cfg(test)]
 mod dimension_tests;
 pub use dimension::{
-    DimensionAssocAnchor, DimensionAssociativity, DimensionBreak, DimensionBreakTarget,
+    break_gaps_for_crossings, breaks_overlap, compare_breaks, merge_breaks,
+    rebuild_dimension_breaks, BreakRebuild, DimensionAssocAnchor, DimensionAssociativity,
+    DimensionBreak, DimensionBreakSource, DimensionBreakSourceKind, DimensionBreakTarget,
     DimensionDefinition, DimensionGeometry, DimensionJog, DimensionKind, DimensionPoints,
-    DimensionStyleValues, DimensionTextFormat, DIMBREAK_GAP_WIDTH,
+    DimensionStyleValues, DimensionTextFormat, DIMBREAK_GAP_WIDTH, MAX_DIMENSION_BREAK_SOURCES,
 };
 pub use dimension_synthesis::{
     angular_lines_synthesis, angular_synthesis, arrowhead, format_measurement, line_between,

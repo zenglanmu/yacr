@@ -19,9 +19,10 @@ use crate::dimension::DisplaySource;
 use crate::ymodel::id::IdKind;
 use crate::ymodel::json::{self, ObjectReader};
 use crate::{
-    DimensionAssocAnchor, DimensionAssociativity, DimensionBreak, DimensionBreakTarget,
-    DimensionDefinition, DimensionGeometry, DimensionJog, DimensionKind, DimensionPoints,
-    DimensionStyleValues, DimensionTextFormat, EntityId, SemanticGeometry, StyleId,
+    DimensionAssocAnchor, DimensionAssociativity, DimensionBreak, DimensionBreakSource,
+    DimensionBreakSourceKind, DimensionBreakTarget, DimensionDefinition, DimensionGeometry,
+    DimensionJog, DimensionKind, DimensionPoints, DimensionStyleValues, DimensionTextFormat,
+    EntityId, SemanticGeometry, StyleId, MAX_DIMENSION_BREAK_SOURCES,
 };
 
 // ---------------------------------------------------------------------------
@@ -90,25 +91,50 @@ fn decode_jog(value: &Value) -> Result<DimensionJog, PayloadError> {
 }
 
 /// Encode the `DIMBREAK` gaps as an array of
-/// `{"target": "<token>", "start": <point>, "end": <point>}`.
+/// `{"target": "<token>", "start": <point>, "end": <point>}` plus, for an
+/// associative gap (minor 131), `"sources": [{"entity": <id>, "kind": "<token>"}]`.
+/// The `sources` key is omitted for a static gap, so a pre-131 payload keeps
+/// its exact row shape.
 fn encode_breaks(breaks: &[DimensionBreak]) -> Value {
     Value::Array(
         breaks
             .iter()
             .map(|gap| {
-                fields(vec![
+                let mut entries = vec![
                     ("target", Value::String(gap.target().token().to_string())),
                     ("start", json::encode_point3(gap.start())),
                     ("end", json::encode_point3(gap.end())),
-                ])
+                ];
+                if !gap.sources().is_empty() {
+                    entries.push((
+                        "sources",
+                        Value::Array(
+                            gap.sources()
+                                .iter()
+                                .map(|source| {
+                                    fields(vec![
+                                        ("entity", id_ref_value(IdKind::Entity, source.entity().0)),
+                                        ("kind", Value::String(source.kind().token().to_string())),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ));
+                }
+                fields(entries)
             })
             .collect(),
     )
 }
 
-/// Decode a minor-127 `breaks` array. Strict: every row has the three keys,
-/// unknown keys or target tokens are refused and each gap must have a positive
-/// finite length; the caller then validates kind/overlap through
+/// Decode the `breaks` array (minor 127, extended by minor 131 with the
+/// optional per-row `sources` array). Strict: every row has the three core
+/// keys, unknown keys or target tokens are refused and each gap must have a
+/// positive finite length. A row without `sources` (or `sources: null`) decodes
+/// as a static gap; a present `sources` value must be a non-empty array of
+/// `{"entity": <entity id>, "kind": "<line|polyline|circle|arc>"}` objects with
+/// non-zero, unique entity ids and at most `MAX_DIMENSION_BREAK_SOURCES`
+/// entries. The caller then validates kind/overlap through
 /// `validate_line_decorations`.
 fn decode_breaks(value: &Value) -> Result<Vec<DimensionBreak>, PayloadError> {
     let Value::Array(items) = value else {
@@ -127,13 +153,70 @@ fn decode_breaks(value: &Value) -> Result<Vec<DimensionBreak>, PayloadError> {
         })?;
         let start = reader.point3("start")?;
         let end = reader.point3("end")?;
+        let sources = match reader.raw_if_present("sources") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => decode_break_sources(&value)?,
+        };
         reader.finish()?;
-        breaks.push(
-            DimensionBreak::new(target, start, end)
-                .map_err(|error| PayloadError::new(format!("cad:Dimension.breaks[]: {error}")))?,
-        );
+        let gap = DimensionBreak::new(target, start, end)
+            .map_err(|error| PayloadError::new(format!("cad:Dimension.breaks[]: {error}")))?;
+        let gap = if sources.is_empty() {
+            gap
+        } else {
+            gap.with_sources(sources)
+                .map_err(|error| PayloadError::new(format!("cad:Dimension.breaks[]: {error}")))?
+        };
+        breaks.push(gap);
     }
     Ok(breaks)
+}
+
+/// Decode a minor-131 `breaks[].sources` array. Strict: a non-empty array of
+/// `{"entity", "kind"}` objects (each exactly those two keys), entity ids in
+/// the entity family, non-zero and unique, at most
+/// `MAX_DIMENSION_BREAK_SOURCES` entries.
+fn decode_break_sources(value: &Value) -> Result<Vec<DimensionBreakSource>, PayloadError> {
+    let Value::Array(items) = value else {
+        return Err(PayloadError::new(
+            "cad:Dimension.breaks[].sources: expected an array".to_string(),
+        ));
+    };
+    if items.is_empty() {
+        return Err(PayloadError::new(
+            "cad:Dimension.breaks[].sources: an empty source list must be omitted, not written"
+                .to_string(),
+        ));
+    }
+    if items.len() > MAX_DIMENSION_BREAK_SOURCES {
+        return Err(PayloadError::new(format!(
+            "cad:Dimension.breaks[].sources: at most {MAX_DIMENSION_BREAK_SOURCES} sources may \
+             back one gap, got {}",
+            items.len()
+        )));
+    }
+    let mut sources: Vec<DimensionBreakSource> = Vec::with_capacity(items.len());
+    for item in items {
+        let mut reader = ObjectReader::new(item, "cad:Dimension.breaks[].sources[]")?;
+        let entity = EntityId(reader.id_seq("entity", IdKind::Entity)?);
+        let token = reader.string("kind")?;
+        let kind = DimensionBreakSourceKind::from_token(&token).ok_or_else(|| {
+            PayloadError::new(format!(
+                "cad:Dimension.breaks[].sources[].kind: unknown crossing kind {token:?}"
+            ))
+        })?;
+        reader.finish()?;
+        let source = DimensionBreakSource::new(entity, kind).map_err(|error| {
+            PayloadError::new(format!("cad:Dimension.breaks[].sources[]: {error}"))
+        })?;
+        if sources.iter().any(|kept| kept.entity() == entity) {
+            return Err(PayloadError::new(format!(
+                "cad:Dimension.breaks[].sources: entity {} is listed twice on one gap",
+                entity.0
+            )));
+        }
+        sources.push(source);
+    }
+    Ok(sources)
 }
 
 /// Encode the recorded association as

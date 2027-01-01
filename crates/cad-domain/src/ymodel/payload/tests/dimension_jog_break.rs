@@ -4,7 +4,11 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-use crate::{DimensionBreak, DimensionBreakTarget, DimensionJog};
+use crate::ymodel::IdKind;
+use crate::{
+    DimensionBreak, DimensionBreakSource, DimensionBreakSourceKind, DimensionBreakTarget,
+    DimensionJog, EntityId,
+};
 
 fn linear_dimension() -> DimensionGeometry {
     DimensionGeometry::synthesized(
@@ -251,4 +255,140 @@ fn malformed_jog_and_break_records_are_refused() {
         format!("{error}").contains("only a linear or aligned dimension"),
         "{error}"
     );
+}
+
+fn break_source(entity: u128, kind: DimensionBreakSourceKind) -> DimensionBreakSource {
+    DimensionBreakSource::new(EntityId(entity), kind).expect("valid source")
+}
+
+#[test]
+fn associative_break_sources_round_trip_and_static_rows_keep_the_pre_131_shape() {
+    // A static gap writes no `sources` key at all.
+    let static_value = encoded(
+        linear_dimension()
+            .with_breaks(vec![gap()])
+            .expect("static breaks"),
+    );
+    assert!(
+        static_value["breaks"][0].get("sources").is_none(),
+        "a static gap row keeps its pre-131 shape: {static_value}"
+    );
+    assert_eq!(
+        decode(&static_value).expect("static decode"),
+        SemanticGeometry::Dimension(Box::new(
+            linear_dimension()
+                .with_breaks(vec![gap()])
+                .expect("static breaks")
+        ))
+    );
+
+    // An associative gap writes `sources` after the three core keys and
+    // round-trips; source order is entity-id order.
+    let associative = gap()
+        .with_sources(vec![
+            break_source(9, DimensionBreakSourceKind::Circle),
+            break_source(7, DimensionBreakSourceKind::Line),
+        ])
+        .expect("sources");
+    let dimension = linear_dimension()
+        .with_breaks(vec![associative])
+        .expect("breaks apply");
+    let value = encoded(dimension.clone());
+    let sources = value["breaks"][0]["sources"]
+        .as_array()
+        .expect("sources array");
+    assert_eq!(sources.len(), 2);
+    assert_eq!(sources[0]["entity"], id_ref_value(IdKind::Entity, 7));
+    assert_eq!(sources[0]["kind"], serde_json::json!("line"));
+    assert_eq!(sources[1]["entity"], id_ref_value(IdKind::Entity, 9));
+    assert_eq!(sources[1]["kind"], serde_json::json!("circle"));
+    let decoded = decode(&value).expect("decode associative");
+    assert_eq!(decoded, SemanticGeometry::Dimension(Box::new(dimension)));
+    assert_eq!(
+        encode(&decoded),
+        value,
+        "associative break payload fixed point"
+    );
+}
+
+#[test]
+fn break_source_decoding_is_strict_and_a_source_less_row_is_static() {
+    let associative = gap()
+        .with_sources(vec![break_source(7, DimensionBreakSourceKind::Line)])
+        .expect("sources");
+    let dimension = linear_dimension()
+        .with_breaks(vec![associative])
+        .expect("breaks apply");
+    let value = encoded(dimension);
+
+    // `sources: null` and an absent `sources` key both decode to a static gap
+    // (the pre-131 shape).
+    let mut without_key = value.clone();
+    without_key["breaks"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("sources");
+    let mut null_key = value.clone();
+    null_key["breaks"][0]["sources"] = Value::Null;
+    for static_value in [without_key, null_key] {
+        let decoded = decode(&static_value).expect("static decoding");
+        let SemanticGeometry::Dimension(dimension) = decoded else {
+            panic!("expected a dimension");
+        };
+        assert!(dimension.breaks()[0].is_static());
+    }
+
+    // Unknown crossing kind.
+    let mut bad = value.clone();
+    bad["breaks"][0]["sources"][0]["kind"] = serde_json::json!("spline");
+    let error = decode(&bad).expect_err("unknown kind refused");
+    assert!(
+        format!("{error}").contains("unknown crossing kind"),
+        "{error}"
+    );
+
+    // Zero entity id.
+    let mut bad = value.clone();
+    bad["breaks"][0]["sources"][0]["entity"] = id_ref_value(IdKind::Entity, 0);
+    let error = decode(&bad).expect_err("zero entity refused");
+    assert!(format!("{error}").contains("non-zero"), "{error}");
+
+    // Wrong identifier family.
+    let mut bad = value.clone();
+    bad["breaks"][0]["sources"][0]["entity"] = id_ref_value(IdKind::Layer, 7);
+    assert!(decode(&bad).is_err(), "a layer id is not a crossing entity");
+
+    // Duplicate entity on one gap.
+    let mut bad = value.clone();
+    let first = bad["breaks"][0]["sources"][0].clone();
+    bad["breaks"][0]["sources"]
+        .as_array_mut()
+        .unwrap()
+        .push(first);
+    let error = decode(&bad).expect_err("duplicate source refused");
+    assert!(format!("{error}").contains("listed twice"), "{error}");
+
+    // An empty source array must be omitted, not written.
+    let mut bad = value.clone();
+    bad["breaks"][0]["sources"] = serde_json::json!([]);
+    let error = decode(&bad).expect_err("empty sources refused");
+    assert!(format!("{error}").contains("empty source list"), "{error}");
+
+    // Unknown key inside a source object.
+    let mut bad = value.clone();
+    bad["breaks"][0]["sources"][0]["extra"] = serde_json::json!(1);
+    assert!(decode(&bad).is_err(), "unknown source key refused");
+
+    // Over the per-gap source cap.
+    let mut bad = value.clone();
+    bad["breaks"][0]["sources"] = Value::Array(
+        (1..=(crate::MAX_DIMENSION_BREAK_SOURCES + 1))
+            .map(|id| {
+                let entity = id_ref_value(IdKind::Entity, id as u128);
+                serde_json::json!({ "entity": entity, "kind": "line" })
+            })
+            .collect(),
+    );
+    let error = decode(&bad).expect_err("over-cap sources refused");
+    assert!(format!("{error}").contains("at most"), "{error}");
 }
