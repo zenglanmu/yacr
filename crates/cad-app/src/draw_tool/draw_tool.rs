@@ -347,6 +347,11 @@ impl DrawTool {
     ///   its one-point minimum again and Enter refuses, exactly like a fresh
     ///   capture. The remaining seeds are what [`DrawIntent::HatchPoints`] will
     ///   carry.
+    /// * **CHAMFEREDGE/FILLETEDGE** — the most recent edge pick (its seed point
+    ///   and the body ref captured with it). Every edge may be removed, including
+    ///   the last one; the capture then honestly reports its one-edge minimum
+    ///   again and Enter refuses, exactly like a fresh capture. Nothing is
+    ///   written: the remaining seeds are what the next Enter applies.
     ///
     /// Every other kind refuses by name: it has no per-step undo, and Esc drops
     /// the whole capture without writing anything.
@@ -370,8 +375,22 @@ impl DrawTool {
                 }
                 Ok(())
             }
+            DrawToolKind::ChamferEdge | DrawToolKind::FilletEdge => {
+                if self.points.pop().is_none() {
+                    return Err(CadError::InvalidInput(format!(
+                        "draw.undo: there is no {} edge pick to remove",
+                        self.kind.key()
+                    )));
+                }
+                // The point and its resolved body ref were stored together, so
+                // they are dropped together.
+                self.picks.pop();
+                Ok(())
+            }
             _ => Err(CadError::InvalidInput(
-                "draw.undo: only a LINE chain or a HATCH pick-point capture supports undo".into(),
+                "draw.undo: only a LINE chain, a HATCH pick-point capture or a solid edge \
+                 capture supports undo"
+                    .into(),
             )),
         }
     }

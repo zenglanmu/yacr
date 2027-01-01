@@ -64,7 +64,7 @@ pub(crate) fn a_click_on_empty_space_is_pick_missed_and_changes_nothing() {
     assert!(captured_points(&core).is_empty());
 }
 #[test]
-pub(crate) fn a_second_click_names_the_ready_state_without_running_another_pick() {
+pub(crate) fn a_second_click_is_another_edge_pick_and_an_empty_click_consumes_nothing() {
     let core = core();
     install_bodies(&core, vec![box_body(BODY_A, 0.0)]);
     perspective_view(&core);
@@ -73,22 +73,39 @@ pub(crate) fn a_second_click_names_the_ready_state_without_running_another_pick(
 
     let pixel = screen_of(&core, p3(5.0, 0.0, 10.0));
     click_logical(&core, pixel).expect("the first pick captures the seed");
-    let error = click_logical(&core, [5.0, 5.0]).expect_err("the one step is complete");
+
+    // Round 61: after the first edge the capture is still an entity-pick step
+    // (multi-edge), so an empty-space click is the ordinary `pick_missed`
+    // refusal, not a "ready" refusal, and it stores no second seed.
+    let error = click_logical(&core, [5.0, 5.0]).expect_err("empty sky hits no edge seed");
     let CadError::InvalidInput(text) = error else {
-        panic!("expected the ready refusal, got {error:?}");
+        panic!("expected the pick-missed refusal, got {error:?}");
     };
     assert!(
-        text.contains("is ready; press Enter to confirm"),
-        "the completed capture names the real next action: {text}"
+        text.starts_with("chamferedge.pick_missed:"),
+        "the miss names the missing pick: {text}"
     );
     assert!(
-        !text.contains("does not take an entity pick"),
-        "a second click must not be refused as if the step still wanted a pick: {text}"
+        core.controller.borrow().session.draw_accepts_entity_pick(),
+        "the capture still accepts further edge picks after the first"
     );
     assert_eq!(
         captured_points(&core).len(),
         1,
-        "the refused second click changes no capture state"
+        "the missed click changes no capture state"
+    );
+
+    // A second click on the selected body IS another edge pick, in order.
+    let second = p3(5.0, 5.0, 10.0);
+    click_logical(&core, screen_of(&core, second)).expect("the second edge pick is captured");
+    let points = captured_points(&core);
+    assert_eq!(points.len(), 2, "both edges are in the capture");
+    assert!(
+        (points[1].x - second.x).abs() < 1e-6
+            && (points[1].y - second.y).abs() < 1e-6
+            && (points[1].z - second.z).abs() < 1e-6,
+        "the second seed is its pixel hit point, got {:?}",
+        points[1]
     );
 }
 

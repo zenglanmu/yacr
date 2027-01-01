@@ -1,11 +1,12 @@
-//! ADR-0036 P2.0 host contracts for `CHAMFEREDGE`.
+//! ADR-0036 P2.0 host contracts for `CHAMFEREDGE` (one or more edge picks).
 //!
-//! `CHAMFEREDGE`'s one pick is a **pixel** pick: the captured seed is the
-//! `PickHit.point` the ordinary pick funnel resolved, and the target body is the
-//! current selection. These tests drive the real `HostCore` request path (no UI,
-//! no GPU) and pin that shape against a perspective view, where the historical
-//! `world_point` route (`Viewport::screen_to_work_plane`) would hard-stamp a
-//! fabricated `z` — or error outright.
+//! Every `CHAMFEREDGE` pick is a **pixel** pick: each captured seed is the
+//! `PickHit.point` the ordinary pick funnel resolved, the target body is the
+//! current selection, and the capture stays a pick step after the first edge
+//! (Round 61 multi-edge) until Enter. These tests drive the real `HostCore`
+//! request path (no UI, no GPU) and pin that shape against a perspective view,
+//! where the historical `world_point` route (`Viewport::screen_to_work_plane`)
+//! would hard-stamp a fabricated `z` — or error outright.
 //!
 //! Synthetic contract over `HostCore`; not visual/GPU evidence.
 
@@ -30,7 +31,7 @@ pub(crate) use a_click_on_another_body_is_refused_and_the_captu::{
     a_carrier_without_a_modeler_refuses_push_pull_on_a_profile_first,
     a_click_on_another_body_is_refused_and_the_capture_stays_armed,
     a_click_on_empty_space_is_pick_missed_and_changes_nothing,
-    a_second_click_names_the_ready_state_without_running_another_pick,
+    a_second_click_is_another_edge_pick_and_an_empty_click_consumes_nothing,
     an_empty_selection_refuses_at_tool_start_even_with_a_modeler_slot_checked_first,
     closed_rect_profile, confirming_push_pull_on_a_profile_asks_the_kernel_for_the_extrusion,
     press_pull_captures_the_pixel_hit_point_and_refuses_another_body,

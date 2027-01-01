@@ -459,10 +459,12 @@ mod explode_assembly;
 mod extrim;
 mod extrude_profile;
 mod fillet_edge;
+// Round 61: multi-edge `CHAMFEREDGE` / `FILLETEDGE` command contracts.
 mod follow_me;
 mod measure;
 mod press_pull;
 mod sheet_view_region;
+mod solid_edge_multi;
 // DRAWVIEW exact CIRCLE/ARC projection copies (edge-on lines, paper circles,
 // tilted ellipses).
 mod view_curves;

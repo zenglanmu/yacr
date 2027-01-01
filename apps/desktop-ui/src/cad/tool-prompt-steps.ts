@@ -128,12 +128,17 @@ export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Ob
     'tool.prompt.xline.base',
     'tool.prompt.xline.through',
   ],
-  // CHAMFEREDGE (ADR-0036 P2.0) is a **one-pick** capture over the selected exact
-  // solid. The single sentence names the pick and the two distance controls; it
-  // must not promise an edge highlight or a preview (neither exists).
+  // CHAMFEREDGE (ADR-0036 P2.0, Round 61 multi-edge) is a **one-or-more pick**
+  // capture over the selected exact solid: the first click names one edge seed,
+  // every further click adds another seed, and Enter applies the whole ordered
+  // list as one transaction. Only the first pick has its own positional step;
+  // after it the ready copy names "pick another edge or press Enter". The
+  // sentence names the two distance controls and must not promise an edge
+  // highlight or a preview (neither exists).
   'draw.chamferedge': ['tool.prompt.chamferedge.pick_edge'],
-  // FILLETEDGE (ADR-0036 P2.1c-2) is the same one-pick shape; the radius is
-  // the shared `filletRadius` control (0 is refused by the command).
+  // FILLETEDGE (ADR-0036 P2.1c-2) is the same one-or-more pick shape; the radius
+  // is the shared `filletRadius` control (0 is refused by the command) and each
+  // picked edge is rounded at that same radius in pick order.
   'draw.filletedge': ['tool.prompt.filletedge.pick_edge'],
   // PRESSPULL is the same one-pick shape over a selected exact solid; the
   // sentence names the face pick and must not promise a highlight or preview.

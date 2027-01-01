@@ -6,6 +6,23 @@
 
 use super::*;
 
+/// The host-built payload of one `CHAMFEREDGE` / `FILLETEDGE` capture.
+///
+/// A one-edge capture keeps the historical `SolidEdgeSeed { body, seed }` shape
+/// verbatim (same fields, same command path); two or more seeds ride the
+/// ordered `SolidEdgeSeeds { body, seeds }` list. The command layer accepts both
+/// and applies the seeds in order as one transaction.
+fn solid_edge_payload(body: SelectionRef, seeds: Vec<Point3>) -> crate::CommandPayload {
+    if seeds.len() == 1 {
+        crate::CommandPayload::SolidEdgeSeed {
+            body,
+            seed: seeds[0],
+        }
+    } else {
+        crate::CommandPayload::SolidEdgeSeeds { body, seeds }
+    }
+}
+
 impl HostController {
     pub(super) fn edit_intent_payload(
         &self,
@@ -230,19 +247,21 @@ impl HostController {
                     pick_second,
                 })),
             ),
-            // CHAMFEREDGE: the selected body (resolved at pick time) and the pixel
-            // pick hit point travel on the host-built payload; the kernel resolves
-            // its nearest edge from the seed and the two distances are the session
-            // typed channel, so they never ride the payload.
-            DrawIntent::ChamferEdge { body, seed } => (
+            // CHAMFEREDGE: the selected body (resolved at pick time) and every
+            // pixel pick hit point travel on the host-built payload; the kernel
+            // resolves its nearest edge from each seed and the two distances are
+            // the session typed channel, so they never ride the payload. A
+            // one-click capture keeps the old single-seed payload verbatim; a
+            // multi-click capture carries the ordered seed list.
+            DrawIntent::ChamferEdge { body, seeds } => (
                 crate::CommandId::Extended(crate::ExtendedCommandId::ChamferEdge),
-                crate::CommandPayload::SolidEdgeSeed { body, seed },
+                solid_edge_payload(body, seeds),
             ),
-            // FILLETEDGE: the same body+seed payload; the radius is the session
+            // FILLETEDGE: the same body+seeds payload; the radius is the session
             // typed channel read by the command layer.
-            DrawIntent::FilletEdge { body, seed } => (
+            DrawIntent::FilletEdge { body, seeds } => (
                 crate::CommandId::Extended(crate::ExtendedCommandId::FilletEdge),
-                crate::CommandPayload::SolidEdgeSeed { body, seed },
+                solid_edge_payload(body, seeds),
             ),
             // PRESSPULL: the same body+seed payload; the signed distance is the
             // session typed channel read by the command layer.

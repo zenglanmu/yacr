@@ -738,12 +738,14 @@ pub enum DrawToolKind {
     /// region output, object type) are **NOT IMPLEMENTED**. The created polylines
     /// are non-associative and the source entities are retained. Work-only.
     Boundary,
-    /// `CHAMFEREDGE`: pick **one edge** of the current selection's exact solid
-    /// body and cut it with the P2.0 planar chamfer (ADR-0036).
+    /// `CHAMFEREDGE`: pick **one or more edges** of the current selection's exact
+    /// solid body and cut them with the P2.0 planar chamfer (ADR-0036; Round 61
+    /// multi-edge).
     ///
-    /// The capture is exactly one step ([`Self::arity`] is `Exact(1)`) and that
-    /// step is an **entity pick** ([`Self::picked_step_count`] is `1`). The body
-    /// to cut is the **current selection**, so the kind
+    /// The capture is open-ended with a one-pick minimum ([`Self::arity`] is
+    /// `AtLeast(1)`) and **every** step is an **entity pick**
+    /// ([`Self::repeats_entity_picks`]). The body to cut is the **current
+    /// selection**, so the kind
     /// [`Self::requires_selection`] and the command layer refuses anything but
     /// exactly one addressable exact solid. The pick is not an entity identity:
     /// it is a **seed point** resolved through the ordinary pixel pick funnel
@@ -754,7 +756,10 @@ pub enum DrawToolKind {
     /// never routes this step through the work-plane mapping, which would
     /// hard-stamp a fabricated `z`.
     ///
-    /// The kernel picks the edge: the seed travels as
+    /// Each click adds one seed in capture order; Enter finishes the capture and
+    /// the command applies the seeds in order to the evolving body, committing
+    /// one transaction only when every seed succeeds (at most 32 edges; any
+    /// refusal writes nothing). The kernel picks each edge: the seed travels as
     /// `SolidEdgeSelector::NearestToPoint` and the modeler answers
     /// `solid.edge_not_found` when no edge is near it. There is **no** edge
     /// sub-element identity, no edge highlight and no preview geometry (this
@@ -762,20 +767,22 @@ pub enum DrawToolKind {
     /// distances are the session typed channel
     /// ([`super::ToolParameter::ChamferDistanceA`] / `B`) read at execute time.
     ///
-    /// Deliberate subset (NOT IMPLEMENTED): `FILLETEDGE`, a chain of edges,
-    /// per-edge distances, a preview, and every curved/NURBS chamfer (the kernel
-    /// refuses a body whose lift needs non-planar surfaces with
+    /// Deliberate subset (NOT IMPLEMENTED): per-edge distances, a preview, chain
+    /// selection in one click, and every curved/NURBS chamfer (the kernel refuses
+    /// a body whose lift needs non-planar surfaces with
     /// `solid.lift_requires_planar`). Work-only.
     ChamferEdge,
-    /// `FILLETEDGE`: one pixel pick on an edge of the selected exact solid rounds
-    /// that edge by the session typed radius ([`super::ToolParameter::FilletRadius`],
-    /// read at execute time). Same shape as `ChamferEdge`: the body is the current
-    /// selection, the seed is the pixel pick hit point, and the kernel owns edge
-    /// selection (`solid.edge_not_found` when nothing is within its tolerance;
-    /// `solid.fillet_failed` when it cannot build the round). Work-only.
+    /// `FILLETEDGE`: one or more pixel picks on edges of the selected exact solid
+    /// round each edge (in pick order) by the session typed radius
+    /// ([`super::ToolParameter::FilletRadius`], read at execute time). Same shape
+    /// as `ChamferEdge`: the body is the current selection, each seed is a pixel
+    /// pick hit point, the capture stays a pick step until Enter, and the kernel
+    /// owns edge selection (`solid.edge_not_found` when nothing is within its
+    /// tolerance; `solid.fillet_failed` when it cannot build the round). One
+    /// transaction, all-or-nothing, at most 32 edges. Work-only.
     ///
-    /// Deliberate subset (NOT IMPLEMENTED): a chain of edges, per-edge radii, a
-    /// preview, and variable-radius or G² rounds.
+    /// Deliberate subset (NOT IMPLEMENTED): per-edge radii, a preview, chain
+    /// selection in one click, and variable-radius or G² rounds.
     FilletEdge,
     /// `PRESSPULL`: one pixel pick on a face of the selected exact solid moves
     /// that face along its outward normal by the session typed distance
