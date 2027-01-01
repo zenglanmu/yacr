@@ -4,7 +4,7 @@
 //!
 //! The split is the same one `ATTOUT`/`ATTIN` use: the session owns the typed
 //! line, the selection and the file channel; the pure grammar, the template
-//! parser and the CDF/SDF writers live in
+//! parser and the CDF/SDF/DXF writers live in
 //! [`super::commands::attribute_extract`]. The host strategy owns the files
 //! (`read_named_file` for a template, `write_named_file` for the extraction
 //! file), so a native carrier reads/writes through `cad_platform` and a runtime
@@ -29,7 +29,22 @@
 //!   template order; missing tags are spaces / zeros per the template field
 //!   kind. See [`super::commands::attribute_extract`] for the exact bytes and
 //!   the template grammar.
-//! * **`DXF`**: recognised and refused by name (`attext.dxf_unsupported`).
+//! * **DXF** (no template or with `TEMPLATE`): the bounded ASCII DXF
+//!   extraction subset — one `INSERT` record per selected `INSERT` with its
+//!   handle, layer, block name, insertion point, scale factors and rotation,
+//!   then the `ATTRIB` records (stored order without a template; the
+//!   attribute-tag template fields in template order with the fill rule for a
+//!   missing tag, and `BL:` fields adding no `ATTRIB`), then `SEQEND`, inside
+//!   `AC1015` `HEADER` + `ENTITIES` sections. A template-free DXF selection
+//!   whose `INSERT`s store no attribute value is `attext.empty`. See
+//!   [`super::commands::attribute_extract`] for the exact record bytes and the
+//!   boundary against AutoCAD's `.dxx` stream.
+//!
+//! Template field values also cover the 15 bounded `BL:` block-property fields
+//! (`BL:NAME`, `BL:LEVEL`, `BL:X`/`Y`/`Z`, `BL:NUMBER`, `BL:HANDLE`,
+//! `BL:LAYER`, `BL:ORIENT`, `BL:XSCALE`/`YSCALE`/`ZSCALE`,
+//! `BL:XEXTRUDE`/`YEXTRUDE`/`ZEXTRUDE`) derived from the INSERT placement
+//! transform, layer table and stored source handle.
 //!
 //! ## Read-only and Viewer-legal
 //!
@@ -61,9 +76,10 @@ use cad_domain::SemanticGeometry;
 use cad_platform::NamedFileError;
 
 use super::commands::{
-    parse_attribute_extract_template, parse_attribute_extraction_argument,
-    write_attribute_cdf_default, write_attribute_extraction, AttributeExtractInsert,
-    ATTEXT_SELECTOR, DASH_EATTEXT_SELECTOR,
+    attribute_extract_block_properties, parse_attribute_extract_template,
+    parse_attribute_extraction_argument, write_attribute_cdf_default, write_attribute_dxf_default,
+    write_attribute_extraction, AttributeExtractFormat, AttributeExtractInsert, ATTEXT_SELECTOR,
+    DASH_EATTEXT_SELECTOR,
 };
 use super::diagnostics::cad_error_text;
 use super::CadSession;
@@ -145,7 +161,7 @@ impl CadSession {
                 )
             }
             None => {
-                // The parser accepts a template-free line only as CDF.
+                // The parser accepts a template-free line only as CDF or DXF.
                 let row_count: usize = inserts.iter().map(|insert| insert.attributes.len()).sum();
                 if row_count == 0 {
                     return self.refuse_argument(
@@ -153,11 +169,19 @@ impl CadSession {
                             .to_string(),
                     );
                 }
-                (
-                    write_attribute_cdf_default(&inserts),
-                    row_count,
-                    String::new(),
-                )
+                if request.format == AttributeExtractFormat::Dxf {
+                    let output = match write_attribute_dxf_default(&inserts) {
+                        Ok(output) => output,
+                        Err(reason) => return self.refuse_argument(reason),
+                    };
+                    (output, inserts.len(), String::new())
+                } else {
+                    (
+                        write_attribute_cdf_default(&inserts),
+                        row_count,
+                        String::new(),
+                    )
+                }
             }
         };
         if let Err(error) = self
@@ -169,7 +193,7 @@ impl CadSession {
         }
         self.core.record_command(selector);
         *self.error.borrow_mut() = None;
-        let label = if request.template.is_some() {
+        let label = if request.template.is_some() || request.format == AttributeExtractFormat::Dxf {
             "block record(s)"
         } else {
             "attribute value row(s)"
@@ -216,7 +240,9 @@ impl CadSession {
                 )
             })?;
             let SemanticGeometry::Insert {
-                block, attributes, ..
+                block,
+                transform,
+                attributes,
             } = &entity.geometry
             else {
                 return Err(format!(
@@ -235,11 +261,31 @@ impl CadSession {
                 .iter()
                 .map(|value| (value.tag.clone(), value.value.clone()))
                 .collect();
+            // Bounded block handle token: the stored DXF source handle when
+            // the drawing carries one, otherwise the decimal stable entity id.
+            let handle = entity
+                .object
+                .source_handle
+                .clone()
+                .filter(|handle| !handle.is_empty())
+                .unwrap_or_else(|| entity.id.0.to_string());
+            let layer = document
+                .layer(entity.layer)
+                .map(|layer| layer.name.clone())
+                .unwrap_or_else(|| "0".to_string());
+            let properties = attribute_extract_block_properties(transform);
             inserts.insert(
                 entity.id.0,
                 AttributeExtractInsert {
                     block: name.to_string(),
                     entity: entity.id.0,
+                    handle,
+                    layer,
+                    level: 1,
+                    insertion: properties.insertion,
+                    rotation: properties.rotation,
+                    scale: properties.scale,
+                    extrusion: properties.extrusion,
                     attributes: values,
                 },
             );

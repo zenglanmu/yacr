@@ -304,10 +304,11 @@ function isCleanExtractPath(token: string | undefined): token is string {
  * (`CDF`/`SDF`/`DXF`, default `CDF`) and `TEMPLATE <path>` (the keyword is
  * case-insensitive, the path keeps its spelling). This mirrors the host's
  * `parse_attribute_extraction_argument` only as a local admission aid: the
- * host still owns the semantic refusals (`attext.dxf_unsupported`,
- * `attext.template_required`, `attext.path`, the template grammar, the
- * selection and every file failure), so a `DXF` or template-less `SDF` line
- * is forwarded and answered there by name rather than hidden here.
+ * host still owns every semantic refusal (`attext.template_required`,
+ * `attext.path`, the template grammar, the selection and every file failure).
+ * `DXF` is a real bounded ASCII DXF extraction format (with or without a
+ * template) and CDF/SDF/DXF all go through the same host lane; a template-less
+ * `SDF` line is forwarded and answered there by name rather than hidden here.
  */
 export function isAttributeExtractionArgument(text: string): boolean {
   const tokens = splitQuotedTokens(text);

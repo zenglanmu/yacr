@@ -1,8 +1,9 @@
 use crate::session::commands::{
-    parse_attribute_extract_template, parse_attribute_extraction_argument, typed_command_argument,
-    write_attribute_cdf_default, write_attribute_extraction, AttributeExtractField,
-    AttributeExtractFieldKind, AttributeExtractFormat, AttributeExtractInsert,
-    AttributeExtractTemplate, ATTEXT_SELECTOR, DASH_EATTEXT_SELECTOR, EATTEXT_SELECTOR,
+    attribute_extract_block_properties, parse_attribute_extract_template,
+    parse_attribute_extraction_argument, typed_command_argument, write_attribute_cdf_default,
+    write_attribute_dxf_default, write_attribute_extraction, AttributeExtractField,
+    AttributeExtractFieldKind, AttributeExtractFormat, AttributeExtractInsert, ATTEXT_SELECTOR,
+    DASH_EATTEXT_SELECTOR, EATTEXT_SELECTOR,
 };
 
 fn attext_can_undo(session: &CadSession) -> bool {
@@ -20,6 +21,13 @@ fn attext_insert(block: &str, entity: u128, values: &[(&str, &str)]) -> Attribut
     AttributeExtractInsert {
         block: block.into(),
         entity,
+        handle: entity.to_string(),
+        layer: "0".into(),
+        level: 1,
+        insertion: [0.0, 0.0, 0.0],
+        rotation: 0.0,
+        scale: [1.0, 1.0, 1.0],
+        extrusion: [0.0, 0.0, 1.0],
         attributes: values
             .iter()
             .map(|(tag, value)| (tag.to_string(), value.to_string()))
@@ -53,6 +61,17 @@ fn attext_parse_accepts_the_documented_grammar_and_refuses_by_name() {
     assert_eq!(request.format, AttributeExtractFormat::Cdf);
     assert_eq!(request.template.as_deref(), Some("C:\\T mpl\\tpl.txt"));
 
+    // DXF is a real format now, without or with a template; the format token
+    // wins over the output path's extension.
+    let request = parse_attribute_extraction_argument("out.dxf DXF").expect("DXF");
+    assert_eq!(request.format, AttributeExtractFormat::Dxf);
+    assert_eq!(request.template, None);
+    assert_eq!(request.format.label(), "DXF");
+    let request = parse_attribute_extraction_argument("out.cdf dxf TEMPLATE tpl.txt")
+        .expect("DXF with a template");
+    assert_eq!(request.format, AttributeExtractFormat::Dxf);
+    assert_eq!(request.template.as_deref(), Some("tpl.txt"));
+
     for (line, code) in [
         ("", "attext.path"),
         ("\"\"", "attext.path"),
@@ -64,8 +83,6 @@ fn attext_parse_accepts_the_documented_grammar_and_refuses_by_name() {
         ("\"unbalanced out.cdf", "attext.argument"),
         ("out.cdf TEMPLATE \"\"", "attext.template"),
         ("out.sdf SDF", "attext.template_required"),
-        ("out.dxf DXF", "attext.dxf_unsupported"),
-        ("out.cdf DXF", "attext.dxf_unsupported"),
     ] {
         let error = parse_attribute_extraction_argument(line)
             .expect_err(&format!("{line:?} is outside the grammar"));
@@ -103,6 +120,30 @@ fn attext_template_parser_reads_the_official_field_format_and_validates_it() {
             },
         ]
     );
+
+    // The bounded BL: block-property fields: the 15 official names with their
+    // official kinds; the stored tag is canonical upper-case, and BL: fields
+    // mix with attribute tags in template order.
+    let mixed = parse_attribute_extract_template(
+        "BL:NAME C040000\nROOM C005000\nbl:number N003000\nBL:X N010003\n\
+         BL:HANDLE C020000\nBL:LAYER C020000\nBL:LEVEL N003000\nBL:Y N010003\n\
+         BL:Z N010003\nBL:ORIENT N010003\nBL:XSCALE N010003\nBL:YSCALE N010003\n\
+         BL:ZSCALE N010003\nBL:XEXTRUDE N010003\nBL:YEXTRUDE N010003\n\
+         BL:ZEXTRUDE N010003\n",
+        "tpl.txt",
+    )
+    .expect("BL: block fields");
+    assert_eq!(mixed.fields.len(), 16);
+    assert_eq!(mixed.fields[0].tag, "BL:NAME");
+    assert_eq!(mixed.fields[0].kind, AttributeExtractFieldKind::Character);
+    assert_eq!(mixed.fields[1].tag, "ROOM");
+    assert_eq!(mixed.fields[2].tag, "BL:NUMBER");
+    assert_eq!(mixed.fields[3].tag, "BL:X");
+    assert_eq!(mixed.fields[4].tag, "BL:HANDLE");
+    assert_eq!(mixed.fields[5].tag, "BL:LAYER");
+    assert_eq!(mixed.fields[9].tag, "BL:ORIENT");
+    assert_eq!(mixed.fields[15].tag, "BL:ZEXTRUDE");
+
     for text in [
         "",
         "   \n\n",
@@ -114,7 +155,15 @@ fn attext_template_parser_reads_the_official_field_format_and_validates_it() {
         "ROOM C005000 EXTRA",
         "ROOM C005000\nroom C006000",
         "BL:NAME C040000",
+        "BL:NAME C040000\nBL:NUMBER N003000",
+        "BL:BOGUS C010000\nROOM C005000",
+        "BL:NAME N010000\nROOM C005000",
+        "BL:NUMBER C010000\nROOM C005000",
+        "BL:X C010000\nROOM C005000",
+        "BL:NAME C040000\nROOM C005000\nbl:name C040000",
         "C:QUOTE \"",
+        "C:DELIM ;",
+        "C:QUOTE \"\nROOM C005000",
         "ROOM C00500",
         "\u{feff}ROOM C005000",
     ] {
@@ -206,25 +255,15 @@ fn attext_writers_pin_cdf_and_sdf_bytes_and_refusals() {
     assert!(error.contains("attext.value"), "{error}");
     let newline = attext_insert("TITLE", 1, &[("ROOM", "line1\nline2")]);
     let wide = parse_attribute_extract_template("ROOM C020000\n", "t").unwrap();
-    for format in [AttributeExtractFormat::Cdf, AttributeExtractFormat::Sdf] {
+    for format in [
+        AttributeExtractFormat::Cdf,
+        AttributeExtractFormat::Sdf,
+        AttributeExtractFormat::Dxf,
+    ] {
         let error =
             write_attribute_extraction(format, &wide, &[newline.clone()]).expect_err("line break");
         assert!(error.contains("attext.value"), "{error}");
     }
-    let error = write_attribute_extraction(
-        AttributeExtractFormat::Dxf,
-        &AttributeExtractTemplate {
-            fields: vec![AttributeExtractField {
-                tag: "ROOM".into(),
-                kind: AttributeExtractFieldKind::Character,
-                width: 5,
-                decimals: 0,
-            }],
-        },
-        &inserts,
-    )
-    .expect_err("DXF");
-    assert!(error.contains("attext.dxf_unsupported"), "{error}");
 }
 
 // ---------------------------------------------------------------------------
@@ -430,6 +469,28 @@ fn attext_and_eatttext_spellings_share_the_extraction_lane() {
     }
     assert_eq!(outputs[0], outputs[1]);
     assert_eq!(outputs[1], outputs[2]);
+    // The DXF format is shared by the three spellings too: the files are
+    // byte-identical bounded ASCII DXF extraction subsets.
+    let mut dxf_outputs = Vec::new();
+    for (selector, name) in [
+        ("ATTEXT", "a.dxf"),
+        ("-EATTEXT", "b.dxf"),
+        ("EATTEXT", "c.dxf"),
+    ] {
+        let out = dir.join(name);
+        session
+            .command(&format!("{selector} {} DXF", out.display()))
+            .unwrap_or_else(|error| panic!("{selector} DXF: {error}"));
+        dxf_outputs.push(std::fs::read_to_string(&out).expect("DXF extraction file"));
+    }
+    assert_eq!(dxf_outputs[0], dxf_outputs[1]);
+    assert_eq!(dxf_outputs[1], dxf_outputs[2]);
+    assert_eq!(
+        dxf_outputs[0].matches("\r\n  0\r\nINSERT\r\n").count(),
+        1,
+        "one INSERT record for the one selected INSERT"
+    );
+    assert!(dxf_outputs[0].ends_with("  0\r\nENDSEC\r\n  0\r\nEOF\r\n"));
     // A bare selector carries no destination path: the application answers its
     // stable `needs_path` fallback.
     for (selector, code) in [
@@ -468,6 +529,11 @@ fn attext_browser_runtime_and_bad_templates_refuse_with_zero_write() {
     let error = browser
         .command(&format!("ATTEXT {}", out.display()))
         .expect_err("no filesystem");
+    assert!(error.contains("unsupported-runtime: attext"), "{error}");
+    assert!(!out.exists());
+    let error = browser
+        .command(&format!("ATTEXT {} DXF", out.display()))
+        .expect_err("no filesystem for DXF either");
     assert!(error.contains("unsupported-runtime: attext"), "{error}");
     assert!(!out.exists());
     let template = attext_template(&dir, "fields.txt", "ROOM C005000\n");
@@ -516,7 +582,9 @@ fn attext_browser_runtime_and_bad_templates_refuse_with_zero_write() {
         ("width-small", "ROOM N003005\n"),
         ("zero-width", "ROOM C000000\n"),
         ("duplicate", "ROOM C005000\nroom C006000\n"),
-        ("block-field", "BL:NAME C040000\n"),
+        ("block-only", "BL:NAME C040000\n"),
+        ("block-unknown", "BL:BOGUS C010000\nROOM C005000\n"),
+        ("block-kind", "BL:NAME N010000\nROOM C005000\n"),
         ("delimiter", "C:QUOTE \"\n"),
     ] {
         let bad = attext_template(&dir, &format!("bad-{label}.txt"), content);
@@ -555,11 +623,6 @@ fn attext_browser_runtime_and_bad_templates_refuse_with_zero_write() {
         ))
         .expect_err("SDF field overflow");
     assert!(error.contains("attext.width"), "{error}");
-    assert!(!out.exists());
-    let error = session
-        .command(&format!("ATTEXT {} DXF", out.display()))
-        .expect_err("DXF");
-    assert!(error.contains("attext.dxf_unsupported"), "{error}");
     assert!(!out.exists());
     let error = session
         .command(&format!("ATTEXT {} SDF", out.display()))

@@ -2,12 +2,14 @@
 // the typed classic attribute-extraction file lane.
 //
 // The host owns the file access and every semantic refusal
-// (`attext.dxf_unsupported`, `attext.template_required`, `attext.path`,
-// `attext.template`, the template grammar, the selection and the
-// `unsupported-runtime: attext` capability answer). This suite pins only the
-// local admission shape: the first quote-aware token is the output path, the
-// format token and `TEMPLATE <path>` follow in either order at most once, a
-// bare selector is not a command, and the typed path/template spelling survives
+// (`attext.template_required`, `attext.path`, `attext.template`, the template
+// grammar, the selection and the `unsupported-runtime: attext` capability
+// answer). `DXF` is a real bounded ASCII DXF extraction format now, with or
+// without a template (Round 62), so it stays inside the local grammar and is
+// answered by the host lane like CDF/SDF. This suite pins only the local
+// admission shape: the first quote-aware token is the output path, the format
+// token and `TEMPLATE <path>` follow in either order at most once, a bare
+// selector is not a command, and the typed path/template spelling survives
 // normalization for a case-sensitive filesystem.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,10 +33,13 @@ test('ATTEXT, -EATTEXT and EATTEXT admit the documented typed forms', () => {
     '-EATTEXT attributes.sdf SDF TEMPLATE template.txt',
     'EATTEXT attributes.cdf',
     'EATTEXT "C:\\Temp\\out.cdf" TEMPLATE "C:\\Temp\\tpl.txt"',
-    // DXF and template-less SDF are inside the local grammar: the host answers
-    // them with the precise named refusal (`attext.dxf_unsupported` /
-    // `attext.template_required`).
+    // DXF (no template or with a template) and template-less SDF are inside the
+    // local grammar: DXF is a real bounded ASCII DXF extraction format, while
+    // template-less SDF is answered by the host with `attext.template_required`.
     'ATTEXT attributes.dxf DXF',
+    'ATTEXT attributes.dxf DXF TEMPLATE template.txt',
+    'EATTEXT attributes.dxf dxf template template.txt',
+    '-EATTEXT attributes.dxf DXF TEMPLATE template.txt',
     'ATTEXT attributes.sdf SDF',
   ];
   for (const line of lines) {
@@ -66,6 +71,7 @@ test('the typed output and template paths survive normalization with their case'
   assert.equal(isAttributeExtractionArgument('  A.CDF  cdf  TEMPLATE  B.TXT  '), true);
   assert.equal(isAttributeExtractionArgument('A.CDF TEMPLATE B.TXT SDF'), true);
   assert.equal(isAttributeExtractionArgument('A.DXF DXF'), true);
+  assert.equal(isAttributeExtractionArgument('A.DXF DXF TEMPLATE B.TXT'), true);
 });
 
 test('a bare ATTEXT, -EATTEXT or EATTEXT is not a command', () => {
