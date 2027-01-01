@@ -39,7 +39,7 @@ mod acis_tessellated_type_keys;
 mod emit_leaf;
 mod emit_polyline;
 pub(crate) use acis_tessellated_type_keys::{
-    emit, emit_inner, finite_construct_line_outcome, flatten_children, EntityContext,
+    construct_line_not_written_code, emit, emit_inner, flatten_children, EntityContext,
     ACIS_TESSELLATED_TYPE_KEYS, FINITE_CONSTRUCT_LINE_TYPE_KEYS,
 };
 pub(crate) use emit_leaf::emit_leaf;

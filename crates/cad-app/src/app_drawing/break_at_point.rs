@@ -179,6 +179,8 @@ impl Application {
         let new_display = cad_db::EntityDisplayState {
             attributes: source_display.attributes.clone(),
             visibility: Default::default(),
+
+            construct_line: None,
         };
         let mut pieces = pieces.into_iter();
         let first = pieces

@@ -35,6 +35,7 @@ impl DrawingDatabaseBuilder {
                 block_source_handles: BTreeMap::new(),
                 block_dynamic_parameters: BTreeMap::new(),
                 entity_dynamic_parameters: BTreeMap::new(),
+                entity_construct_lines: BTreeMap::new(),
                 hidden_entities: BTreeSet::new(),
                 hatch_gap_tolerance: 0.0,
                 layouts: BTreeMap::new(),

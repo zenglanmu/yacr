@@ -387,6 +387,7 @@ fn burst_insert(
                     ..EntityRenderAttributes::default()
                 },
                 visibility: Default::default(),
+                ..Default::default()
             }),
         });
     }

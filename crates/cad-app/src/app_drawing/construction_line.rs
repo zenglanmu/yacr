@@ -7,9 +7,13 @@
 //! clipped to the drawing's XY model bounds (or a default 1000-unit box around
 //! `base` when the drawing is empty) and stored as one
 //! [`SemanticGeometry::Line`]. The entity keeps its source class name in
-//! `DbObject::type_key` (`AcDbXline` / `AcDbRay`) and a `drawing.xline` /
-//! `drawing.ray` diagnostic states the loss on every success, so nothing here
-//! claims an infinite line was stored (export writes a LINE).
+//! `DbObject::type_key` (`AcDbXline` / `AcDbRay`). Beside that finite display
+//! row the command stores the retained construct record
+//! ([`cad_domain::ConstructLine`]: the original `base`, the unit direction
+//! `through − base`, and the `ray` flag) so `.ymodel` (minor 132) and DXF/DWG
+//! export keep the true construct semantics; a `drawing.xline` / `drawing.ray`
+//! diagnostic states that the display/pick/measure geometry is still the finite
+//! segment and that true infinite geometry is not stored.
 //!
 //! Both commands create one entity on the session's active layer in model space,
 //! in one transaction / one undo step, through the shared typed create funnel.
@@ -141,17 +145,35 @@ impl Application {
                 }
             };
         let type_key = if is_ray { "AcDbRay" } else { "AcDbXline" };
+        // The retained true semantics: the original base point and the unit
+        // direction `through - base`, with the ray flag that matches `type_key`.
+        // The display row stays the finite clipped segment; the construct record
+        // is what the `.ymodel` element payload and the DXF/DWG exporter read.
+        let construct = cad_domain::ConstructLine::from_base_direction(base, direction, is_ray)?;
         let geometry = SemanticGeometry::Line { start, end };
-        let mut outcome =
-            self.commit_new_entity_typed(session, command, geometry, type_key, reason)?;
+        let mut outcome = self.commit_new_entity_typed_with_construct(
+            session,
+            command,
+            geometry,
+            type_key,
+            construct.clone(),
+            reason,
+        )?;
         outcome.diagnostics.push(Diagnostic {
             object: outcome.objects.first().copied(),
             code: format!("drawing.{reason}"),
             message: format!(
-                "{}: stored as a finite segment ({}, {}, {}) - ({}, {}, {}) clipped to the {}; \
-                 the construct line is infinite, so this is an approximation and export writes \
-                 a LINE",
+                "{}: stored base point ({}, {}, {}) and unit direction ({}, {}, {}) as construct \
+                 semantics; the finite segment ({}, {}, {}) - ({}, {}, {}) clipped to the {} is \
+                 the display/pick/measure geometry (the infinite line itself is not stored), \
+                 and export writes {}",
                 type_key,
+                construct.base.x,
+                construct.base.y,
+                construct.base.z,
+                construct.direction.x,
+                construct.direction.y,
+                construct.direction.z,
                 start.x,
                 start.y,
                 start.z,
@@ -162,7 +184,8 @@ impl Application {
                     "default 1000-unit box around the base point"
                 } else {
                     "model bounds"
-                }
+                },
+                if is_ray { "RAY" } else { "XLINE" }
             ),
         });
         Ok(outcome)

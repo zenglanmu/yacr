@@ -22,14 +22,16 @@ SAT/SAB bytes, so it cannot be round-tripped as a 3DSOLID";
 /// (or the guessed default box) ends, so zooming out shows a truncated line.
 /// Even with the real drawing extents the source is infinite, so the import is
 /// never `Complete` — and a DWG→DXF round-trip that writes a LINE is not exact.
-pub(crate) const XLINE_SEGMENT_REASON: &str =
-    "xline/ray stored as a finite segment clipped to the drawing extents; not scale invariant";
+pub(crate) const XLINE_SEGMENT_REASON: &str = "xline/ray display is a finite segment clipped \
+     to the drawing extents (base point and unit direction are stored as construct semantics; \
+     the infinite line itself is not stored, so the display is not scale invariant)";
 /// Completeness reason for a RAY/XLINE clipped to the guessed default box.
 ///
 /// This is the same loss as [`XLINE_SEGMENT_REASON`] plus the fact that the clip
 /// extents themselves were guessed because no drawing geometry had been seen.
-pub(crate) const XLINE_DEFAULT_BOX_REASON: &str =
-    "ray/xline clipped to a default 1000-unit box; no drawing bounds were available";
+pub(crate) const XLINE_DEFAULT_BOX_REASON: &str = "ray/xline display clipped to a default \
+     1000-unit box (base point and unit direction are stored as construct semantics; no \
+     drawing bounds were available for the display segment)";
 impl<'a> ImporterBuilder<'a> {
     /// Lift + tessellate one ACIS entity at import time.
     ///

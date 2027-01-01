@@ -365,6 +365,7 @@ mod tests {
                 | FieldKind::Bim
                 | FieldKind::Params
                 | FieldKind::DynamicBlockParameters
+                | FieldKind::ConstructLine
                 | FieldKind::AttributeFlags
                 | FieldKind::AttributeText
                 | FieldKind::AttributeValues => kind,
@@ -430,6 +431,7 @@ mod tests {
             FieldKind::Bim,
             FieldKind::Params,
             FieldKind::DynamicBlockParameters,
+            FieldKind::ConstructLine,
             FieldKind::AttributeFlags,
             FieldKind::AttributeText,
             FieldKind::AttributeValues,
@@ -438,6 +440,7 @@ mod tests {
             let kind = all_kinds(kind);
             let used = CLASSES
                 .iter()
+                .chain(std::iter::once(&CAD_ELEMENT))
                 .flat_map(|class| class.fields.iter())
                 .any(|field| dict_has_kind(field.kind, kind));
             assert!(used, "FieldKind::{kind:?} is declared but never used");

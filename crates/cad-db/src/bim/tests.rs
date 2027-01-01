@@ -130,16 +130,24 @@ fn element_bim_round_trips_and_is_omitted_when_absent() {
     let attributes = EntityRenderAttributes::default();
 
     // Absent: the key is not written at all (not `"bim": null`).
-    let without =
-        elements::encode(&entity, Some(&attributes), false, None, None, None).expect("encode");
+    let without = elements::encode(&entity, Some(&attributes), false, None, None, None, None)
+        .expect("encode");
     assert!(
         without.get("bim").is_none(),
         "an element without BIM data must omit the key: {without}"
     );
 
     let bim = element();
-    let encoded = elements::encode(&entity, Some(&attributes), false, Some(&bim), None, None)
-        .expect("encode");
+    let encoded = elements::encode(
+        &entity,
+        Some(&attributes),
+        false,
+        Some(&bim),
+        None,
+        None,
+        None,
+    )
+    .expect("encode");
     assert!(encoded.get("bim").is_some(), "the block is written");
     let text = serde_json::to_string(&encoded).expect("serialize");
     let parsed: Value = serde_json::from_str(&text).expect("parse");
@@ -155,7 +163,7 @@ fn element_bim_round_trips_and_is_omitted_when_absent() {
 fn absent_bim_on_a_minor_five_row_decodes_as_none() {
     // A literal minor-5 row shape: exactly the pre-0042 descriptor field set.
     let entity = line(2);
-    let value = elements::encode(&entity, None, false, None, None, None).expect("encode");
+    let value = elements::encode(&entity, None, false, None, None, None, None).expect("encode");
     let decoded = elements::decode(&value).expect("decode");
     assert_eq!(decoded.bim, None);
     // And the row really has no `bim` key to begin with.
@@ -165,7 +173,7 @@ fn absent_bim_on_a_minor_five_row_decodes_as_none() {
 #[test]
 fn a_row_with_bim_null_is_rejected() {
     let entity = line(3);
-    let mut value = elements::encode(&entity, None, false, None, None, None).expect("encode");
+    let mut value = elements::encode(&entity, None, false, None, None, None, None).expect("encode");
     value["bim"] = Value::Null;
     let error = elements::decode(&value).expect_err("null bim");
     assert_eq!(error.marker, cad_domain::ymodel::markers::INVALID_DOCUMENT);
@@ -180,7 +188,7 @@ fn a_row_with_bim_null_is_rejected() {
 fn a_unknown_bim_field_is_rejected() {
     let entity = line(4);
     let mut value =
-        elements::encode(&entity, None, false, Some(&element()), None, None).expect("encode");
+        elements::encode(&entity, None, false, Some(&element()), None, None, None).expect("encode");
     value["bim"]["future_field"] = Value::from(1);
     let error = elements::decode(&value).expect_err("unknown field");
     assert!(error.detail.contains("future_field"), "{}", error.detail);

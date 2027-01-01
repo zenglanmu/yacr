@@ -299,6 +299,10 @@ impl<'a> ImporterBuilder<'a> {
             construction: false,
         };
 
+        // The retained construct record belongs to the finite display `Line`
+        // reduction only; a degenerate/outside-bounds construct line is already
+        // an `Opaque` row with a named `Partial` reason and gets no record.
+        let attach_construct = matches!(&geometry, SemanticGeometry::Line { .. });
         let record = DbEntity {
             object: DbObject {
                 id: object_id,
@@ -319,6 +323,24 @@ impl<'a> ImporterBuilder<'a> {
                 message: e.to_string(),
             });
             return None;
+        }
+        // Retained XLINE/RAY semantics: the finite clipped `Line` row is still
+        // the display/pick/measure geometry, and the source base point, unit
+        // direction and ray flag are stored beside it so the `.ymodel` (minor
+        // 132) and the DXF/DWG export can write the construct line again.
+        let construct = if attach_construct {
+            crate::construct_line::source_construct_record(entity)
+        } else {
+            None
+        };
+        if let Some(construct) = construct {
+            if let Err(e) = self.builder.set_entity_construct_line(entity_id, construct) {
+                self.diagnostics.push(Diagnostic {
+                    object: Some(object_id),
+                    code: "import.construct_line_failed".into(),
+                    message: e.to_string(),
+                });
+            }
         }
         if let Err(e) = self
             .builder

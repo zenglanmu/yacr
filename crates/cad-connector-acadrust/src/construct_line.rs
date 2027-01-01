@@ -1,16 +1,40 @@
 //! Reduction of an infinite construct line (RAY / XLINE) to a finite segment.
 //!
-//! `cad-db` has no infinite line geometry, so the only way to display an XLINE
-//! or RAY is a finite segment. This module owns that reduction and its honest
-//! verdict: **every** successful reduction is `Partial` with a named reason
-//! ([`support::XLINE_SEGMENT_REASON`], or [`support::XLINE_DEFAULT_BOX_REASON`]
-//! when the clip extents were guessed). The stored entity keeps its source class
-//! name (`AcDbXline`/`AcDbRay`) in `DbObject::type_key`, which is what lets the
-//! exporter report the same loss instead of claiming an exact round-trip.
+//! `cad-db` has no infinite line geometry, so the display/pick/measure geometry
+//! of an XLINE or RAY is a finite segment. This module owns that reduction and
+//! its honest verdict: **every** successful reduction is `Partial` with a named
+//! reason ([`support::XLINE_SEGMENT_REASON`], or
+//! [`support::XLINE_DEFAULT_BOX_REASON`] when the clip extents were guessed),
+//! because the display segment's length still follows the clip box.
+//!
+//! The source's true semantics (base point, unit direction, ray flag) are kept
+//! separately: `push_entity` writes a [`crate::construct_line::source_construct_record`]
+//! through `DrawingDatabaseBuilder::set_entity_construct_line` (`.ymodel` element
+//! payload `construct`, minor 132), so the exporter writes a real XLINE/RAY from
+//! that record. Only an element without a record (an old archive) falls back to
+//! a finite LINE with `export.xline_not_written` / `export.ray_not_written`.
 //!
 //! Split out of `primitives` to keep that module under the file-size limit.
 
 use super::*;
+
+/// The retained construct-line record of a source `RAY` / `XLINE` entity, if
+/// its base point and direction are valid.
+///
+/// `None` for every other entity class and for a degenerate construct line
+/// (the pre-existing `ray_semantics` path already reports that as a named
+/// `Partial` with opaque geometry, so no record is fabricated from it).
+pub(crate) fn source_construct_record(entity: &EntityType) -> Option<ConstructLine> {
+    match entity {
+        EntityType::Ray(r) => {
+            ConstructLine::from_base_direction(p3(r.base_point), p3(r.direction), true).ok()
+        }
+        EntityType::XLine(x) => {
+            ConstructLine::from_base_direction(p3(x.base_point), p3(x.direction), false).ok()
+        }
+        _ => None,
+    }
+}
 
 /// An infinite construct line (RAY / XLINE) clipped to an XY box.
 ///

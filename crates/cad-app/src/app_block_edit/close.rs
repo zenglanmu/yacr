@@ -248,6 +248,8 @@ impl Application {
                     EntityDisplayState {
                         attributes: clone_attributes,
                         visibility: candidate.entity_visibility_membership(original),
+
+                        construct_line: None,
                     },
                 ));
             }

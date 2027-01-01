@@ -28,4 +28,14 @@ pub struct VisibilityStateMembership {
 pub struct EntityDisplayState {
     pub attributes: EntityRenderAttributes,
     pub visibility: VisibilityMembership,
+    /// Retained construct-line record (`XLINE` / `RAY` base + unit direction +
+    /// ray flag), when the entity has one.
+    ///
+    /// `None` means "no construct record to apply": [`DrawingDatabase::apply_entity_display_state`]
+    /// only writes the record when this is `Some`, so an ordinary display-state
+    /// update (colour/linetype change on a construct line) never clears the
+    /// retained semantics. A deleted construct line loses its record through
+    /// `remove_entity`, and an undo/redo restores it from a captured state that
+    /// carries `Some(record)`.
+    pub construct_line: Option<cad_domain::ConstructLine>,
 }

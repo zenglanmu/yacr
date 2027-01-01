@@ -20,5 +20,6 @@ mod field;
 mod finish;
 mod next_construction_nonce;
 mod set_block_metadata;
+mod set_entity_construct_line;
 pub use next_construction_nonce::DrawingDatabaseBuilder;
 pub(crate) use next_construction_nonce::{next_construction_nonce, NEXT_CONSTRUCTION_NONCE};

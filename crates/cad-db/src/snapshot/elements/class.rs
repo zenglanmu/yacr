@@ -16,6 +16,9 @@ pub(crate) struct DecodedElement {
     /// `None` for a minor ≤ 121 row and for an element without projected
     /// per-INSERT dynamic-block parameters.
     pub dynamic_parameters: Option<Vec<DynamicBlockParameter>>,
+    /// `None` for a minor ≤ 131 row and for an element without a retained
+    /// construct-line record (`XLINE` / `RAY`).
+    pub construct_line: Option<ConstructLine>,
 }
 /// Encode one element row.
 ///
@@ -33,6 +36,7 @@ pub(crate) fn encode(
     bim: Option<&BimElement>,
     params: Option<&ParamBindings>,
     dynamic_parameters: Option<&[DynamicBlockParameter]>,
+    construct_line: Option<&ConstructLine>,
 ) -> Result<Value, SnapshotError> {
     let type_key = Value::String(entity.object.type_key.clone());
     let space = encode_space(&entity.space);
@@ -90,6 +94,18 @@ pub(crate) fn encode(
                             .collect(),
                     ),
                 );
+            }
+            _ => unreachable!("`fields` builds an object"),
+        }
+    }
+    // Minor 132: the retained true semantics of an XLINE/RAY entity are written
+    // only when the element carries a construct record, so every ordinary
+    // element keeps the exact shape a minor-131 reader accepts and no
+    // `"construct": null` is ever produced.
+    if let Some(construct) = construct_line {
+        match &mut row {
+            Value::Object(map) => {
+                map.insert("construct".to_string(), encode_construct(construct));
             }
             _ => unreachable!("`fields` builds an object"),
         }
@@ -167,6 +183,31 @@ pub(crate) fn decode(value: &Value) -> Result<DecodedElement, SnapshotError> {
         }
     };
 
+    // Minor 132: the retained construct-line record is optional. An absent key
+    // is `None` (a minor ≤ 131 row, or any element that is not a stored
+    // XLINE/RAY with retained semantics); a present key must be a complete
+    // `{base, direction, ray}` object — `"construct": null` is refused. The
+    // record must be finite with a non-degenerate direction (normalized on
+    // decode) and its `ray` flag must agree with the element's `type_key`.
+    let construct_line = match reader.opt_take("construct") {
+        None => None,
+        Some(Value::Null) => {
+            return Err(reader.error("construct: expected an object, not null"));
+        }
+        Some(value) => {
+            let construct = decode_construct(&value)
+                .map_err(|error| reader.error(format!("construct: {error}")))?;
+            if !construct.matches_type_key(&type_key) {
+                return Err(reader.error(format!(
+                    "construct: ray={} does not match type_key {type_key:?} (expected {})",
+                    construct.ray,
+                    construct.type_key()
+                )));
+            }
+            Some(construct)
+        }
+    };
+
     reader.finish()?;
 
     Ok(DecodedElement {
@@ -192,7 +233,48 @@ pub(crate) fn decode(value: &Value) -> Result<DecodedElement, SnapshotError> {
         bim,
         params,
         dynamic_parameters,
+        construct_line,
     })
+}
+
+/// Encode one construct record: `{"base": point, "direction": point, "ray": bool}`.
+///
+/// Points use the shared `{"x","y","z"}` codec, so a legacy non-finite value
+/// survives the `$f64` escape even though the writer never produces one (a
+/// construct record is validated finite before it reaches the database).
+pub(crate) fn encode_construct(construct: &ConstructLine) -> Value {
+    fields(vec![
+        ("base", json::encode_point3(construct.base)),
+        ("direction", json::encode_point3(construct.direction)),
+        ("ray", Value::Bool(construct.ray)),
+    ])
+}
+
+/// Strictly decode one construct record. Every non-finite value, a degenerate
+/// direction and an unknown/missing field are refused by name; the direction is
+/// normalized to a unit vector through [`ConstructLine::from_base_direction`].
+pub(crate) fn decode_construct(value: &Value) -> Result<ConstructLine, String> {
+    let Some(object) = value.as_object() else {
+        return Err("expected an object".into());
+    };
+    for key in object.keys() {
+        if !matches!(key.as_str(), "base" | "direction" | "ray") {
+            return Err(format!("unknown field {key:?}"));
+        }
+    }
+    let base_value = object.get("base").ok_or("missing field \"base\"")?;
+    let direction_value = object
+        .get("direction")
+        .ok_or("missing field \"direction\"")?;
+    let ray = object
+        .get("ray")
+        .ok_or("missing field \"ray\"")?
+        .as_bool()
+        .ok_or("ray: expected a boolean")?;
+    let base = json::decode_point3(base_value).map_err(|error| format!("base: {error}"))?;
+    let direction =
+        json::decode_point3(direction_value).map_err(|error| format!("direction: {error}"))?;
+    ConstructLine::from_base_direction(base, direction, ray).map_err(|error| error.to_string())
 }
 pub(crate) fn encode_id(id: PersistentId) -> Value {
     Value::Number(Number::from(id.raw()))

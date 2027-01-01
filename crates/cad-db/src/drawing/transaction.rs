@@ -153,6 +153,8 @@ impl<'a> DrawingTransaction<'a> {
             &EntityDisplayState {
                 attributes,
                 visibility: VisibilityMembership::default(),
+
+                construct_line: None,
             },
         )
     }
@@ -261,7 +263,28 @@ impl<'a> DrawingTransaction<'a> {
         };
         let mut moved = entity.clone();
         moved.geometry = transform_geometry(&entity.geometry, transform)?;
-        self.stage(id, Some(moved), true)
+        // A stored construct line keeps its true semantics beside the finite
+        // display row: the base point follows the full transform, the direction
+        // follows the linear part and is re-normalized. The transform is
+        // refused (nothing staged) when it collapses the direction.
+        let moved_construct = match self.database.entity_construct_lines.get(&id).cloned() {
+            Some(construct) => Some(construct.transformed(transform).map_err(
+                |error| match error {
+                    CadError::InvalidInput(message) => CadError::Unsupported(format!(
+                        "construct line cannot be transformed: {message}"
+                    )),
+                    other => other,
+                },
+            )?),
+            None => None,
+        };
+        self.stage(id, Some(moved), true)?;
+        if let Some(construct) = moved_construct {
+            let mut state = self.database.entity_display_state(id);
+            state.construct_line = Some(construct);
+            self.update_entity_display_state(id, &state)?;
+        }
+        Ok(())
     }
 
     /// The single staging gate: duplicate detection, the layer-lock rule and the

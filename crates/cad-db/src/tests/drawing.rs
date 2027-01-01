@@ -7,6 +7,7 @@ use super::*;
 // Drawing write transaction (docs/drawing-edit.md §1)
 // ---------------------------------------------------------------------------
 
+mod construct_line;
 mod drawing_insert_commits_in_order_and_bumps_revisi;
 mod drawing_transform_bakes_image_placement_and_mask;
 mod drawing_transform_insert_composes_onto_the_insta;

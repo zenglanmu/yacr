@@ -17,16 +17,28 @@
 //! XLINE/RAY and an imported one are interchangeable in the database, the
 //! renderer and the exporter.
 //!
+//! Beside that display row the command stores the **retained construct record**
+//! (`cad_domain::ConstructLine`: the original `base` point, the unit direction
+//! `through − base`, and the `ray` flag) in the database and in the `.ymodel`
+//! element payload's optional `construct` key (minor 132). The record is what
+//! lets the DXF/DWG exporter write a real `XLINE` / `RAY` again.
+//!
 //! Consequences a caller must not paper over:
 //!
-//! * the stored segment's length follows the clip box, not the (infinite) source
-//!   construct line;
-//! * moving, gripping or trimming it edits that finite segment;
-//! * export writes a `LINE` (the `AcDbXline`/`AcDbRay` key is preserved, but the
-//!   DXF entity is a LINE) — a round-trip is lossy, never an exact XLINE/RAY.
+//! * the stored **display** segment's length follows the clip box, not the
+//!   (infinite) source construct line; display, pick, snap, measure and TRIM
+//!   all use that finite segment;
+//! * moving/rotating/scaling/mirroring the entity updates the retained record
+//!   with the same affine transform; COPY carries a translated copy of it;
+//! * export writes a real `XLINE`/`RAY` from the retained record; only an
+//!   entity without a record (an old archive, or a copy path that did not carry
+//!   it) falls back to a finite `LINE` with the named
+//!   `export.xline_not_written` / `export.ray_not_written` conversion;
+//! * true infinite geometry is still not stored.
 //!
 //! Every successful command pushes a `drawing.xline` / `drawing.ray` diagnostic
-//! that states exactly this, so the loss is visible rather than implied.
+//! that states what is stored and what remains finite, so the boundary is
+//! visible rather than implied.
 //!
 //! ## Input
 //!

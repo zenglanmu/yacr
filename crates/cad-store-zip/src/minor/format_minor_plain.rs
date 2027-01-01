@@ -566,6 +566,15 @@ pub(crate) const FORMAT_MINOR_FIELD_OBJECT_REFS: u32 = 130;
 /// and freezing the gap, so the read gate refuses a lower-minor archive
 /// carrying it.
 pub(crate) const FORMAT_MINOR_DIMENSION_BREAK_SOURCES: u32 = 131;
+/// Retained `XLINE` / `RAY` construct-line records (`construct` on a
+/// `cad:Element` payload, minor 132): the true `base` point, unit `direction`
+/// and `ray` flag beside the finite clipped display segment. The writer emits
+/// the key only for an element carrying a construct record, so every ordinary
+/// element row and every earlier archive keeps its exact shape and lower
+/// minor. A pre-132 reader refuses the unknown element key instead of
+/// silently dropping the record (which would downgrade the next export to a
+/// finite LINE), so the read gate refuses a lower-minor archive carrying it.
+pub(crate) const FORMAT_MINOR_CONSTRUCT_LINE: u32 = 132;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -677,6 +686,7 @@ const _: () =
 const _: () =
     assert!(FORMAT_MINOR_FIELD_OBJECT_REFS == FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION + 1);
 const _: () = assert!(FORMAT_MINOR_DIMENSION_BREAK_SOURCES == FORMAT_MINOR_FIELD_OBJECT_REFS + 1);
+const _: () = assert!(FORMAT_MINOR_CONSTRUCT_LINE == FORMAT_MINOR_DIMENSION_BREAK_SOURCES + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -722,6 +732,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Retained XLINE/RAY construct-line records (`construct` on a `cad:Element`
+    // payload) are the newest tier (132): a pre-132 reader refuses the unknown
+    // element key, so any document carrying a construct record is stamped here.
+    // An ordinary document omits the key everywhere and keeps its lower minor.
+    if snapshot.has_construct_line() {
+        return FORMAT_MINOR_CONSTRUCT_LINE;
+    }
     // Associative DIMBREAK gap sources (`sources` on a `cad:Dimension`
     // `breaks` row) are the newest tier (131): a pre-131 reader refuses the
     // unknown row key, so any document whose gaps record crossing sources is

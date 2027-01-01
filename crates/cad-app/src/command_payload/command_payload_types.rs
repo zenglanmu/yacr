@@ -289,12 +289,12 @@ pub enum CommandPayload {
     },
     /// A fully formed semantic geometry, used by `CreateLine` as the programmatic alternative to a point list.
     Geometry(Box<SemanticGeometry>),
-    /// `XLINE`: an infinite construction line reduced to the finite segment clipped to the drawing's XY bounds; `type_key` stays `AcDbXline` but export writes a LINE. Full contract: [`crate::command_id::construction_line`].
+    /// `XLINE`: an infinite construction line whose display geometry is the finite segment clipped to the drawing's XY bounds; `type_key` stays `AcDbXline`, the base point/unit direction/ray flag are stored as a retained construct record (`.ymodel` minor 132), and export writes a real `XLINE`. Full contract: [`crate::command_id::construction_line`].
     XLine {
         base: Point3,
         through: Point3,
     },
-    /// `RAY`: the **positive half** of an infinite construction line from `base` through `through`, stored as the finite segment clipped to the drawing's XY bounds (or the default 1000-unit box when the drawing is empty). Same loss and same refusals as [`CommandPayload::XLine`], with the RAY names (`ray.invalid_point`, `ray.degenerate_direction`, `ray.outside_bounds`); the entity's `type_key` stays `AcDbRay` and export writes a LINE. A RAY whose `+direction` never enters the clip box is refused rather than drawn as an empty or negative-half line. Work-only.
+    /// `RAY`: the **positive half** of an infinite construction line from `base` through `through`, stored as the finite segment clipped to the drawing's XY bounds (or the default 1000-unit box when the drawing is empty). Same loss and same refusals as [`CommandPayload::XLine`], with the RAY names (`ray.invalid_point`, `ray.degenerate_direction`, `ray.outside_bounds`); the entity's `type_key` stays `AcDbRay`, the base point/unit direction/ray flag are stored as a retained construct record (`.ymodel` minor 132), and export writes a real `RAY`. A RAY whose `+direction` never enters the clip box is refused rather than drawn as an empty or negative-half line. Work-only.
     Ray {
         base: Point3,
         through: Point3,

@@ -188,6 +188,8 @@ impl Application {
         let new_display = new_id.map(|_| cad_db::EntityDisplayState {
             attributes: source_display.attributes.clone(),
             visibility: Default::default(),
+
+            construct_line: None,
         });
         let transaction = next_transaction_id();
         let change_set = {

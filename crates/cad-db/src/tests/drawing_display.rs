@@ -174,6 +174,7 @@ fn captured_display_state() -> EntityDisplayState {
                 states: vec!["A".into()],
             }],
         },
+        ..Default::default()
     }
 }
 
@@ -250,6 +251,7 @@ fn drawing_display_state_for_an_updated_entity_merges_into_one_update() {
             ..EntityRenderAttributes::default()
         },
         visibility: VisibilityMembership::default(),
+        ..Default::default()
     };
 
     let mut tx = db
@@ -293,6 +295,7 @@ fn drawing_display_state_naming_a_missing_block_is_refused_unchanged() {
             blocks: vec![BlockId(999)],
             visibility: Vec::new(),
         },
+        ..Default::default()
     };
 
     let mut tx = db
@@ -342,6 +345,7 @@ fn drawing_display_state_naming_a_missing_visibility_state_is_refused_unchanged(
                 states: vec!["Missing".into()],
             }],
         },
+        ..Default::default()
     };
 
     let mut tx = db
@@ -393,6 +397,7 @@ fn drawing_display_state_with_resolvable_references_is_fully_applied() {
                 states: vec!["B".into()],
             }],
         },
+        ..Default::default()
     };
 
     let mut tx = db

@@ -150,7 +150,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn a_dimension_break_with_sources_is_minor_one_hundred_thirty_one() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 131);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 132);
     let bytes = write_bytes(&dimension_snapshot("sources"));
     assert_eq!(
         manifest(&bytes)["format"]["minor"],

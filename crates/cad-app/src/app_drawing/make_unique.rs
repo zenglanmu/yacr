@@ -266,6 +266,8 @@ impl Application {
                     blocks: vec![new_block],
                     visibility: Vec::new(),
                 },
+
+                construct_line: None,
             };
             members.push((new_id, member, display));
         }

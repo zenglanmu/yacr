@@ -5,12 +5,44 @@ pub(crate) fn emit_leaf(
     doc: &mut CadDocument,
     entity: &DbEntity,
     geometry: &SemanticGeometry,
+    transform: &Transform3,
     ctx: &EntityContext,
     acc: &mut ExportAccumulator,
 ) -> CadResult<()> {
     let object = Some(entity.object.id);
     match geometry {
         SemanticGeometry::Line { start, end } => {
+            // A stored construct line writes a real XLINE / RAY from its
+            // retained record (`base`, unit direction, ray flag), placed by the
+            // accumulated INSERT transform for a block member. The finite
+            // display segment is only used when no record exists.
+            let type_key = entity.object.type_key.as_str();
+            if let Some(construct) = ctx
+                .database
+                .entity_construct_line(entity.id)
+                .filter(|construct| construct.matches_type_key(type_key))
+            {
+                let placed = construct.transformed(transform)?;
+                let (common, reasons) = common_for(doc, entity, ctx);
+                if placed.ray {
+                    let mut ray =
+                        acadrust::entities::Ray::new(v3(placed.base), v3(placed.direction));
+                    ray.common = common;
+                    acc.push(EntityType::Ray(ray), ctx)?;
+                    acc.record(object, "ray", with_reasons(MappingOutcome::Exact, reasons));
+                } else {
+                    let mut xline =
+                        acadrust::entities::XLine::new(v3(placed.base), v3(placed.direction));
+                    xline.common = common;
+                    acc.push(EntityType::XLine(xline), ctx)?;
+                    acc.record(
+                        object,
+                        "xline",
+                        with_reasons(MappingOutcome::Exact, reasons),
+                    );
+                }
+                return Ok(());
+            }
             let (common, reasons) = common_for(doc, entity, ctx);
             let mut line = DxfLine::new();
             line.start = v3(*start);
@@ -18,19 +50,21 @@ pub(crate) fn emit_leaf(
             line.normal = Vector3::UNIT_Z;
             line.common = common;
             acc.push(EntityType::Line(line), ctx)?;
-            // The database has no infinite construct-line geometry, so an
-            // imported XLINE/RAY reaches this arm as a finite `Line`. The writer
-            // keeps writing a real LINE (never a fake XLINE payload), but the
-            // source entity is *not* recovered: the round-trip is a conversion,
-            // not an exact mapping.
-            acc.record(
-                object,
-                "line",
-                with_reasons(
-                    finite_construct_line_outcome(&entity.object.type_key),
-                    reasons,
-                ),
-            );
+            // An XLINE/RAY without a retained construct record (old archive or
+            // a copy path that did not carry it) is a finite display segment:
+            // write it as a real LINE, but never claim the infinite entity
+            // survived. Report the named `export.xline_not_written` /
+            // `export.ray_not_written` conversion instead of a silent LINE.
+            if let Some(code) = construct_line_not_written_code(type_key) {
+                let reason = format!(
+                    "{type_key} has no retained construct record (base point, unit direction, \
+                     ray flag), so it is written as the finite LINE segment of its display \
+                     geometry; the infinite construct-line type is not restored"
+                );
+                acc.record_converted_code(object, code, vec![reason]);
+                return Ok(());
+            }
+            acc.record(object, "line", with_reasons(MappingOutcome::Exact, reasons));
         }
         SemanticGeometry::Polyline {
             points,
