@@ -128,6 +128,7 @@ mod duct_argument;
 mod elevation_argument;
 mod extrude_cut_argument;
 mod feature_history_argument;
+mod flatshot_argument;
 mod footing_argument;
 mod framing_argument;
 mod gridline_argument;

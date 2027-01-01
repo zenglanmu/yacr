@@ -159,6 +159,79 @@ pub(crate) struct HiddenLineOutput {
     pub hidden: Vec<Vec<[f64; 2]>>,
 }
 
+/// How one whole exact edge curve was classified against the display
+/// triangles of the same pass (`FLATSHOT` exact-curve selection).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EdgeCurveVisibility {
+    /// Every sampled point on the curve is visible.
+    Visible,
+    /// Every sampled point on the curve is occluded.
+    Hidden,
+    /// Both visible and hidden points occur, or the sample was empty (nothing
+    /// determinate): the caller keeps the sampled HLR line fallback.
+    Mixed,
+}
+
+/// The display-triangle occlusion grid of one HLR pass, reusable to classify
+/// whole exact edge curves with the same triangles and depth rule [`classify`]
+/// uses for its sampled edge segments.
+pub(crate) struct CurveOccluders {
+    occluders: Occluders,
+    axes: ViewAxes,
+    epsilon: f64,
+    extent: f64,
+}
+
+impl CurveOccluders {
+    /// Build the occlusion grid from the triangles/extent of one `classify`
+    /// pass (the same construction `classify` performs internally).
+    pub(crate) fn new(axes: &ViewAxes, triangles: &[[Point3; 3]], extent: f64) -> Self {
+        Self {
+            occluders: Occluders::new(triangles, axes, extent),
+            axes: *axes,
+            epsilon: (extent * 1.0e-6).max(1.0e-9),
+            extent,
+        }
+    }
+
+    /// The model-space diagonal of the scene (the HLR sampling step is
+    /// `extent / 1024`).
+    pub(crate) fn extent(&self) -> f64 {
+        self.extent
+    }
+
+    /// Classify a whole curve from ordered world-space sample points. The
+    /// visibility test is the same point query `classify` performs at segment
+    /// midpoints: `visible(paper(point), depth(point), epsilon)`. An empty
+    /// sample is `Mixed` (never guessed).
+    pub(crate) fn visibility(&self, points: &[Point3]) -> EdgeCurveVisibility {
+        if points.is_empty() {
+            return EdgeCurveVisibility::Mixed;
+        }
+        let mut visible = false;
+        let mut hidden = false;
+        for point in points {
+            let paper = self.axes.project(*point);
+            let is_visible = self
+                .occluders
+                .visible(paper, self.axes.depth(*point), self.epsilon);
+            if is_visible {
+                visible = true;
+            } else {
+                hidden = true;
+            }
+            if visible && hidden {
+                return EdgeCurveVisibility::Mixed;
+            }
+        }
+        if visible {
+            EdgeCurveVisibility::Visible
+        } else {
+            EdgeCurveVisibility::Hidden
+        }
+    }
+}
+
 /// Classify every clipped edge segment against the occlusion triangles.
 ///
 /// `extent` is the model-space diagonal: it scales the sampling step and the

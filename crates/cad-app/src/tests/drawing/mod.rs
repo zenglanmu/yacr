@@ -698,6 +698,9 @@ mod interference_ignore_hidden;
 mod draft_check;
 // `FLATSHOT`: selected 3D bodies/meshes flattened into one static 2D block.
 mod flatshot;
+// Round 63 `FLATSHOT` options (REPLACE/EXPORT) and exact projected curves.
+mod flatshot_options;
+mod flatshot_options_helpers;
 // `THICKEN`: one planar sheet body offset into a closed solid.
 mod thicken;
 // The simple vertical HOLE feature (fake-modeler contract).

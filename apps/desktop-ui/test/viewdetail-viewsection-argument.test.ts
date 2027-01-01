@@ -30,7 +30,7 @@ const loaded = {
 };
 
 test('the argument table has the two detail/section rows between DETAILVIEW and VIEWBASE', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 445);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 446);
   assert.ok(ARGUMENT_COMMANDS.VIEWDETAIL, 'VIEWDETAIL grammar row');
   assert.ok(ARGUMENT_COMMANDS.VIEWSECTION, 'VIEWSECTION grammar row');
   assert.equal(ARGUMENT_COMMANDS.VIEWDETAIL.requiresArgument, undefined);

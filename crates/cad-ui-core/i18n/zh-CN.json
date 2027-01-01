@@ -2998,7 +2998,7 @@
   "draw.kind.fademarkup": "FADEMARKUP",
   "draw.kind.fademarkup.hint": "此功能在当前版本中不可用。",
   "draw.kind.flatshot": "FLATSHOT",
-  "draw.kind.flatshot.hint": "按当前视图方向，把选中的 3D 实体或网格压平为一个 2D 块：可见线与引用 DASHED 线型的隐藏线写入模型空间的新块，并在投影包围盒中心插入块参照（一条事务/一步撤销；不替换源对象、不导出到文件）。",
+  "draw.kind.flatshot.hint": "按当前视图方向，把选中的 3D 实体或网格压平为 2D 结果：可见几何（精确边整体可见/隐藏时输出精确 CIRCLE/ARC/ELLIPSE，否则保留采样 LINE）与引用 DASHED 线型的隐藏线写入新块，并在投影包围盒中心插入块参照（裸命令，一条事务/一步撤销）；REPLACE 同时删除所选源对象，EXPORT <path.dxf> 将同一结果写成有界 ASCII DXF 且不改当前图纸。",
   "draw.kind.freespot": "FREESPOT",
   "draw.kind.freespot.hint": "此功能在当前版本中不可用。",
   "draw.kind.freeweb": "FREEWEB",

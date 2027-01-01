@@ -1,4 +1,3 @@
-
 use cad_db::{
     DbEntity, DbObject, DrawingDatabase, Layer, LayerAttributes, LayerRow, Layout, LayoutRow,
     PaperViewport,
@@ -194,6 +193,37 @@ pub(crate) fn hidden_lines_with_axes(
     axes: &ViewAxes,
     include: impl Fn(&DbEntity) -> bool,
 ) -> CadResult<HiddenLines> {
+    hidden_pass(drawing, axes, include, false).map(|(lines, _, _)| lines)
+}
+
+/// [`hidden_lines_with_axes`] plus the display-triangle occlusion grid of the
+/// same scene, for the `FLATSHOT` exact-curve classification. One collection,
+/// the same budgets and the same refusals as the plain HLR pass; the returned
+/// [`hlr::CurveOccluders`] answers whole-curve visibility with the same
+/// triangles/depth rule `classify` uses for its sampled edge segments.
+pub(crate) fn hidden_lines_with_axes_and_classifier(
+    drawing: &DrawingDatabase,
+    axes: &ViewAxes,
+    include: impl Fn(&DbEntity) -> bool,
+) -> CadResult<(HiddenLines, hlr::CurveOccluders, Vec<(Point3, Point3)>)> {
+    let (lines, classifier, edges) = hidden_pass(drawing, axes, include, true)?;
+    Ok((
+        lines,
+        classifier.expect("the classifier is built when requested"),
+        edges,
+    ))
+}
+
+fn hidden_pass(
+    drawing: &DrawingDatabase,
+    axes: &ViewAxes,
+    include: impl Fn(&DbEntity) -> bool,
+    with_classifier: bool,
+) -> CadResult<(
+    HiddenLines,
+    Option<hlr::CurveOccluders>,
+    Vec<(Point3, Point3)>,
+)> {
     let axes = *axes;
     let scene = geom::collect_filtered(drawing, &axes, include, &mut |_, _| {}, &|| false)
         .ok_or(CadError::Cancelled)?;
@@ -243,7 +273,9 @@ pub(crate) fn hidden_lines_with_axes(
             "the hidden-line view has no drawable geometry",
         ));
     }
-    Ok(HiddenLines { visible, hidden })
+    let classifier =
+        with_classifier.then(|| hlr::CurveOccluders::new(&axes, &scene.triangles, extent));
+    Ok((HiddenLines { visible, hidden }, classifier))
 }
 
 /// The HLR frame for one accepted `HIDDEN` direction. The six axis-aligned

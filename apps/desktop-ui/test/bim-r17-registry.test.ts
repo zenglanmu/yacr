@@ -100,7 +100,7 @@ test('the two round-17 commands are host-admitted, catalogued, BIM-owned and in 
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 445, 'the argument table now has 433 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 446, 'the argument table now has 433 entries');
   assert.deepEqual(
     Object.keys(ARGUMENT_COMMANDS).slice(-20, -18),
     ['KEYNOTELEADER', 'SPOTELEVATION'],

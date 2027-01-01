@@ -224,6 +224,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   DATAEXTRACTION: isDataExtractionPathArgument,
   EXPORTPDF: () => true,
   PUBLISH: () => true,
+  // `FLATSHOT EXPORT <path.dxf>` carries a destination path whose typed case is
+  // significant on a case-sensitive filesystem; `REPLACE` is matched
+  // case-insensitively by the host parser, so preserving the whole tail is safe.
+  FLATSHOT: () => true,
   // `WBLOCK`/`-WBLOCK` carry a block name and a destination path: both keep the
   // typed spelling (the selector stays upper-cased).
   WBLOCK: () => true,

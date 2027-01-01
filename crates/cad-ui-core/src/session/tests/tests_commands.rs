@@ -80,6 +80,7 @@ mod extended_vocabulary;
 mod extras_arguments;
 mod feature_history_arguments;
 mod field_arguments;
+mod flatshot_arguments;
 mod geographiclocation;
 mod gradient;
 mod hatch_assoc_setting;
