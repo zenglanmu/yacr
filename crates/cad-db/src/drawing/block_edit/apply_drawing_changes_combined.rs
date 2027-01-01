@@ -68,7 +68,8 @@ impl DrawingDatabase {
         // one revision / ChangeSet (and one undo step by construction). A hatch
         // that is itself part of the batch is skipped by the hook.
         if geometry_check == EntityGeometryCheck::NewWrite {
-            super::super::hatch_rebind::append_hatch_updates(self, &mut changes);
+            let gap_tolerance = self.hatch_gap_tolerance();
+            super::super::hatch_rebind::append_hatch_updates(self, &mut changes, gap_tolerance);
             // Bounded associative dimensions (R58): a real write that edits,
             // moves, stretches, grips or deletes an associated dimension's
             // source CIRCLE/ARC appends the rebuilt or degraded dimension row

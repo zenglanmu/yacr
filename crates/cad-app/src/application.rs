@@ -202,6 +202,14 @@ impl Application {
         if session.document != command.document {
             return Err(CadError::StaleResult);
         }
+        // `HPGAPTOL` is a session value, but the dependent HATCH rebuild hook runs
+        // inside `cad-db`'s shared write path. Mirror the current session value
+        // onto the document drawing for this command so a boundary edit (MOVE,
+        // STRETCH, grip, trim, parameter/constraint replay, ...) rebuilds a
+        // bridged `LINE`/`ARC` chain with the same tolerance rule as creation;
+        // `0` keeps the old no-bridge behaviour. The field is transient (never
+        // serialized), so a document loaded/reopened starts at `0`.
+        self.sync_hatch_gap_tolerance(command.document, session.hpgap_tol());
         // A continuous pan/orbit run keeps one view-history step until a
         // different command arrives. An explicitly bracketed gesture (the host's
         // `phase begin`…`end`, e.g. pinch) owns its boundary: its own Pan,
@@ -270,6 +278,26 @@ impl Application {
             }
         }
         Ok(outcome)
+    }
+
+    /// Mirror the session `HPGAPTOL` onto the drawing's transient
+    /// `hatch_gap_tolerance` field when it differs (a no-op for the default `0`).
+    ///
+    /// The field is command input for the `cad-db` HATCH rebuild hook, not
+    /// document state; it is only set when the value actually changes, so the
+    /// `Arc` is not cloned per command in the common case.
+    pub(crate) fn sync_hatch_gap_tolerance(&mut self, document: DocumentId, tolerance: f64) {
+        let stored = self
+            .workspace
+            .documents
+            .get(&document)
+            .map(|document| document.drawing.hatch_gap_tolerance());
+        if stored == Some(tolerance) {
+            return;
+        }
+        if let Some(document) = self.workspace.documents.get_mut(&document) {
+            std::sync::Arc::make_mut(&mut document.drawing).set_hatch_gap_tolerance(tolerance);
+        }
     }
 }
 

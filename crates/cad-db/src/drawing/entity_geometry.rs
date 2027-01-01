@@ -113,6 +113,16 @@ pub struct DrawingDatabase {
     /// stays the imported entity and switching never rewrites geometry. Empty for
     /// hand-built databases.
     pub(crate) hidden_entities: BTreeSet<EntityId>,
+    /// Transient per-command `HPGAPTOL` hatch gap tolerance mirrored from the
+    /// session by the app layer (default `0.0`).
+    ///
+    /// It is command input, not document state: never serialized, not part of
+    /// identity/revision, and cloned with the database so an app candidate batch
+    /// carries it into the shared write path. The dependent HATCH rebuild hook
+    /// (`drawing::hatch_rebind`) uses it to bridge free endpoints of associated
+    /// `LINE`/`ARC` chains within this tolerance; `0.0` keeps the pre-`HPGAPTOL`
+    /// no-bridge behaviour byte for byte.
+    pub(crate) hatch_gap_tolerance: f64,
     pub(crate) layouts: BTreeMap<LayoutId, Layout>,
     pub(crate) styles: BTreeMap<StyleId, Style>,
     /// The text-style fields stored beside a `DB.STYLE` row (font tokens, fixed

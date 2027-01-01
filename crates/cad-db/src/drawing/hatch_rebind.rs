@@ -47,6 +47,24 @@
 //! endpoint tolerance, with exact arc bulges `tan(sweep/4)`. A two-edge loop
 //! that contains an arc splits one arc exactly in half (`tan(sweep/8)`
 //! sub-bulges), matching the creation path's three-vertex minimum.
+//!
+//! # `HPGAPTOL` gap bridging (R61)
+//!
+//! The app layer mirrors the session `HPGAPTOL` onto the
+//! [`DrawingDatabase::set_hatch_gap_tolerance`] field for the duration of the
+//! command (default `0.0`; never serialized). [`append_hatch_updates`] takes
+//! that value as an explicit argument and hands it to the stitcher, which
+//! applies the **same** rule as HATCH creation: free endpoints (degree-one
+//! nodes) of an associated `LINE`/`ARC` chain within `HPGAPTOL` are paired
+//! greedily from the smallest gap up (ties by node index), each endpoint used
+//! at most once, and every accepted pair becomes a straight bridge segment
+//! (bulge `0`) with no source entity — a bridge is never an association source
+//! and never becomes a drawing entity. A gap larger than `HPGAPTOL`, a bridged
+//! loop the domain constructor rejects (self-intersecting/degenerate), or the
+//! default `0.0` keeps the existing degradation: only the association record is
+//! cleared, the stored hatch geometry is kept verbatim and the command outcome
+//! reports `hatch.association_lost`. A successful rebuild still reports
+//! `hatch.rebuilt`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -57,3 +75,24 @@ use crate::entity::DbEntity;
 use crate::math::{add, arbitrary_axis, cross, dot, length, scale, sub};
 include!("stitch_tolerance.rs");
 include!("stitch_edges.rs");
+
+impl DrawingDatabase {
+    /// Mirror the session `HPGAPTOL` value for the dependent HATCH rebuild hook.
+    ///
+    /// The value is transient command input, not persisted document state. A
+    /// non-finite or non-positive value stores `0.0` (no bridging), matching the
+    /// stitcher's own guard.
+    pub fn set_hatch_gap_tolerance(&mut self, tolerance: f64) {
+        self.hatch_gap_tolerance = if tolerance.is_finite() && tolerance > 0.0 {
+            tolerance
+        } else {
+            0.0
+        };
+    }
+
+    /// The transient `HPGAPTOL` gap tolerance used by the HATCH rebuild hook
+    /// (`0.0` when the app layer never mirrored a positive session value).
+    pub fn hatch_gap_tolerance(&self) -> f64 {
+        self.hatch_gap_tolerance
+    }
+}

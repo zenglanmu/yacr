@@ -1,4 +1,13 @@
-fn stitch_edges(edges: &[StitchEdge]) -> Option<Vec<StitchedLoop>> {
+/// Stitch the `LINE`/`ARC` edges into closed loops, preserving selection order.
+///
+/// `gap_tolerance` is the session `HPGAPTOL` value mirrored by the app layer:
+/// when `> 0`, free endpoints (degree-one nodes) within it are paired by the
+/// same greedy nearest-gap rule the HATCH creation path uses (`gap_bridge.rs`
+/// in `cad-app`); each accepted pair becomes one extra straight edge (index
+/// `source_edges + k`, bulge `0`, no source shape). A bridge index is therefore
+/// `>= edge_shape.len()` in `loop_from_path`. `0.0` adds no bridge, keeping the
+/// old no-bridge behaviour.
+fn stitch_edges(edges: &[StitchEdge], gap_tolerance: f64) -> Option<Vec<StitchedLoop>> {
     if edges.is_empty() {
         return None;
     }
@@ -17,12 +26,16 @@ fn stitch_edges(edges: &[StitchEdge]) -> Option<Vec<StitchedLoop>> {
     if degree.iter().any(|count| *count > 2) {
         return None;
     }
+    let bridges = bridge_free_endpoints(&nodes, &ends, gap_tolerance);
+    for (from, to) in bridges {
+        ends.push((from, to));
+    }
     let mut incident: Vec<Vec<(usize, bool)>> = vec![Vec::new(); nodes.len()];
     for (index, (start, end)) in ends.iter().enumerate() {
         incident[*start].push((index, true));
         incident[*end].push((index, false));
     }
-    let mut used = vec![false; edges.len()];
+    let mut used = vec![false; ends.len()];
     let mut loops = Vec::new();
     for seed in 0..edges.len() {
         if used[seed] {
@@ -42,6 +55,56 @@ fn stitch_edges(edges: &[StitchEdge]) -> Option<Vec<StitchedLoop>> {
         loops.push(StitchedLoop { points, segments });
     }
     Some(loops)
+}
+
+/// Pair free endpoints (degree-one nodes) into bridges under `gap_tolerance`.
+///
+/// Mirrors `cad-app`'s creation-path `gap_bridge::bridge_free_endpoints` rule
+/// exactly: candidates are every unordered pair of free nodes with a gap
+/// `> STITCH_TOLERANCE` and `<= gap_tolerance`, processed greedily from the
+/// smallest gap up (ties by lower node index pair, ascending); a pair is
+/// accepted when both endpoints are still free. `gap_tolerance <= 0.0` (or
+/// non-finite) matches nothing.
+fn bridge_free_endpoints(
+    nodes: &[Point3],
+    ends: &[(usize, usize)],
+    gap_tolerance: f64,
+) -> Vec<(usize, usize)> {
+    if !gap_tolerance.is_finite() || gap_tolerance <= 0.0 {
+        return Vec::new();
+    }
+    let mut degree = vec![0usize; nodes.len()];
+    for (start, end) in ends {
+        degree[*start] += 1;
+        degree[*end] += 1;
+    }
+    let free: Vec<usize> = (0..nodes.len()).filter(|node| degree[*node] == 1).collect();
+    let mut candidates: Vec<(f64, usize, usize)> = Vec::new();
+    for (index, from) in free.iter().copied().enumerate() {
+        for to in free.iter().copied().skip(index + 1) {
+            let gap = length(sub(nodes[from], nodes[to]));
+            if gap > STITCH_TOLERANCE && gap <= gap_tolerance {
+                candidates.push((gap, from, to));
+            }
+        }
+    }
+    candidates.sort_by(|left, right| {
+        left.0
+            .total_cmp(&right.0)
+            .then(left.1.cmp(&right.1))
+            .then(left.2.cmp(&right.2))
+    });
+    let mut used = vec![false; nodes.len()];
+    let mut bridges = Vec::new();
+    for (_, from, to) in candidates {
+        if used[from] || used[to] {
+            continue;
+        }
+        used[from] = true;
+        used[to] = true;
+        bridges.push((from, to));
+    }
+    bridges
 }
 
 fn node_index(nodes: &mut Vec<Point3>, point: Point3) -> usize {
@@ -260,7 +323,14 @@ fn loop_from_path(path: &PreparedPath, plane: &HatchPlane) -> Option<HatchLoop> 
         for (index, segment) in loop_.segments.iter().enumerate() {
             let start = loop_.points[index];
             points.push(to_2d(start));
-            let shape = &path.shapes[*path.edge_shape.get(segment.edge)?];
+            // An `HPGAPTOL` gap bridge (`segment.edge >= edge_shape.len()`) is a
+            // straight segment between two formerly free endpoints: bulge `0`,
+            // no source shape, so it is never a source entity.
+            let Some(shape_index) = path.edge_shape.get(segment.edge) else {
+                bulges.push(0.0);
+                continue;
+            };
+            let shape = &path.shapes[*shape_index];
             let bulge = segment_bulge(shape, segment.reversed, plane)?;
             if split_short && !split_done {
                 if let Shape::Arc {
