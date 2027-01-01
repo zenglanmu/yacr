@@ -54,7 +54,9 @@ pub(crate) fn invalid_mleader_edit_argument_reason(selector: &str, text: &str) -
     let (code, forms) = if selector == MLEADERALIGN_SELECTOR {
         (
             "mleaderalign.argument",
-            "`MLEADERALIGN LEFT|RIGHT|CENTER [positive spacing]`",
+            "`MLEADERALIGN LEFT|RIGHT|CENTER [positive spacing]`, `MLEADERALIGN DISTRIBUTE \
+             [positive spacing]` or `MLEADERALIGN COLUMN <positive column count> <positive \
+             spacing>`",
         )
     } else {
         (

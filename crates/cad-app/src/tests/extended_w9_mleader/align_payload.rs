@@ -2,7 +2,18 @@
 use super::*;
 
 pub(crate) fn align_payload(mode: MLeaderAlignMode, spacing: Option<f64>) -> CommandPayload {
-    CommandPayload::MLeaderAlign(Box::new(MLeaderAlignCommand { mode, spacing }))
+    CommandPayload::MLeaderAlign(Box::new(MLeaderAlignCommand {
+        mode,
+        spacing,
+        columns: None,
+    }))
+}
+pub(crate) fn column_payload(columns: usize, spacing: Option<f64>) -> CommandPayload {
+    CommandPayload::MLeaderAlign(Box::new(MLeaderAlignCommand {
+        mode: MLeaderAlignMode::Column,
+        spacing,
+        columns: Some(columns),
+    }))
 }
 #[test]
 pub(crate) fn mleaderalign_left_aligns_the_texts_and_keeps_the_arrows() {

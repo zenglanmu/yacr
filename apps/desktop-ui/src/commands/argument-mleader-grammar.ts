@@ -11,9 +11,15 @@
 //   * `MLEDIT MERGE|CLOSED|CROSS|TEE|OPEN <x> <y>` — one crossing pick;
 //   * `MLEDIT BREAK <x1> <y1> <x2> <y2>` — the two band corners;
 //   * `-MLEDIT …` — the same grammar under the command-line spelling;
-//   * `MLEADERALIGN LEFT|L|RIGHT|R|CENTER|C [<spacing>]` — the optional spacing
-//     is a plain positive decimal (the host's `parse_positive_decimal`, which
-//     refuses any sign, so `+2` is outside the grammar);
+//   * `MLEADERALIGN LEFT|L|RIGHT|R|CENTER|C [<spacing>]`,
+//     `MLEADERALIGN DISTRIBUTE|D [<spacing>]` or
+//     `MLEADERALIGN COLUMN|COL <count> <spacing>` — the optional spacing is a
+//     plain positive decimal (the host's `parse_positive_decimal`, which
+//     refuses any sign, so `+2` is outside the grammar); the column count is a
+//     positive ASCII integer in the JS safe range (the host's `usize` parse
+//     likewise refuses signs, fractions and overflow; values beyond the JS
+//     safe range are outside this predicate's grammar). The modes are
+//     alternatives of one invocation, never combinable;
 //   * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `ADDVERTEX <line> <index>
 //     <x> <y>` / `REMOVEVERTEX <line> <index>` / `PATHTYPE <index>
 //     LINE|SPLINE|INVISIBLE` / `ARROWSIZE <index> <size>` / `BYSTYLE <index>
@@ -35,10 +41,14 @@ import { splitQuotedTokens } from './argument-extras-grammar.ts';
 /** The five clean-up options that take one crossing pick. */
 const MLEDIT_PICKS: ReadonlySet<string> = new Set(['MERGE', 'CLOSED', 'CROSS', 'TEE', 'OPEN']);
 
-/** The three `MLEADERALIGN` modes and their single-letter forms. */
+/** The three single-column `MLEADERALIGN` alignment modes and their single-letter forms. */
 const MLEADER_ALIGN_MODES: ReadonlySet<string> = new Set([
   'LEFT', 'L', 'RIGHT', 'R', 'CENTER', 'C',
 ]);
+/** The `MLEADERALIGN` distribute spellings. */
+const MLEADER_ALIGN_DISTRIBUTE: ReadonlySet<string> = new Set(['DISTRIBUTE', 'D']);
+/** The `MLEADERALIGN` column-grid spellings. */
+const MLEADER_ALIGN_COLUMN: ReadonlySet<string> = new Set(['COLUMN', 'COL']);
 
 /**
  * `MLEDIT <option> <x> <y>` / `MLEDIT BREAK <x1> <y1> <x2> <y2>`, and the
@@ -60,17 +70,35 @@ export function isMlEditArgument(argument: string): boolean {
 }
 
 /**
- * `MLEADERALIGN LEFT|L|RIGHT|R|CENTER|C [<spacing>]`.
+ * `MLEADERALIGN LEFT|L|RIGHT|R|CENTER|C [<spacing>]`,
+ * `MLEADERALIGN DISTRIBUTE|D [<spacing>]` or
+ * `MLEADERALIGN COLUMN|COL <count> <spacing>`.
  *
  * The spacing is the host's positive plain decimal, so a zero, a negative, a
- * `+2` or an exponent is outside the grammar. The selected leaders, the anchor
- * mode's geometry and the declared "no distribute/column options" boundary stay
- * the host's (`mleaderalign.*`).
+ * `+2` or an exponent is outside the grammar. The column count is ASCII digits
+ * only, strictly positive and a safe JS integer; `COLUMN` requires exactly one
+ * count and one spacing. A mode word combined with another mode word is outside
+ * the grammar (the host's single-choice alignment edit), and whether the count
+ * exceeds the selection, whether the pitch is absent from a programmatic
+ * payload, the selected leaders and the geometry of every mode stay the host's
+ * named refusals (`mleaderalign.spacing` / `mleaderalign.column_count` /
+ * `mleaderalign.*`).
  */
 export function isMLeaderAlignArgument(argument: string): boolean {
   const parts = tokens(argument);
+  if (parts.length === 0) return false;
+  const word = parts[0].toUpperCase();
+  if (MLEADER_ALIGN_DISTRIBUTE.has(word)) {
+    return parts.length === 1 || (parts.length === 2 && isPositiveDecimal(parts[1]));
+  }
+  if (MLEADER_ALIGN_COLUMN.has(word)) {
+    if (parts.length !== 3 || !/^[0-9]+$/.test(parts[1])) return false;
+    const count = Number(parts[1]);
+    if (!Number.isSafeInteger(count) || count <= 0) return false;
+    return isPositiveDecimal(parts[2]);
+  }
   if (parts.length < 1 || parts.length > 2) return false;
-  if (!MLEADER_ALIGN_MODES.has(parts[0].toUpperCase())) return false;
+  if (!MLEADER_ALIGN_MODES.has(word)) return false;
   return parts.length === 1 || isPositiveDecimal(parts[1]);
 }
 

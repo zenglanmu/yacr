@@ -630,7 +630,7 @@ pub enum CommandPayload {
     Clip(Box<ClipCommand>),
     /// `MLEDIT` / `-MLEDIT <option> …`: the two-LINE subset of multiline editing (Work-only; the selection is the input). Contract: [`crate::app_drawing::mledit`].
     MlEdit(Box<MlEditCommand>),
-    /// `MLEADERALIGN <LEFT|RIGHT|CENTER> [spacing]`: align / space the selected MULTILEADERs (Work-only). The current selection is the object input. Contract: [`crate::app_drawing::mleader_edit`].
+    /// `MLEADERALIGN <LEFT|RIGHT|CENTER> [spacing]` / `DISTRIBUTE [spacing]` / `COLUMN <count> <spacing>`: align, distribute or column-arrange the selected MULTILEADERs' annotation texts (Work-only). The current selection is the object input. Contract: [`crate::app_drawing::mleader_edit`].
     MLeaderAlign(Box<MLeaderAlignCommand>),
     /// `MLEADEREDIT ADD <x> <y>` / `MLEADEREDIT REMOVE <index>`: add or remove a leader line on every selected MULTILEADER (Work-only). Contract: [`crate::app_drawing::mleader_edit`].
     MLeaderEdit(Box<MLeaderEditCommand>),
