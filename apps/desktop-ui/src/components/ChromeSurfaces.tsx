@@ -183,7 +183,12 @@ export function ChromeSurfaces() {
       ) : null}
       {state.sheetSet ? <SheetSetInspectorDialog onClose={closeSheetSet} /> : null}
       {state.exportPdf ? <ExportPdfDialog onClose={closeExportPdf} /> : null}
-      {state.publish ? <PublishDialog onClose={closePublish} /> : null}
+      {state.publish ? (
+        <PublishDialog
+          onClose={closePublish}
+          preselected={state.publishPreselected}
+        />
+      ) : null}
       {state.inputSearchOptions ? (
         <InputSearchOptionsDialog
           preferences={inputSearch}

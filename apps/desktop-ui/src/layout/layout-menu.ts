@@ -51,6 +51,22 @@ export function layoutSwitchItemId(tab: LayoutTabView): string {
 }
 
 /**
+ * The layout ids the "Publish Selected Layouts..." row preselects in the
+ * Publish Sheets dialog.
+ *
+ * The row opens the same dialog bare `PUBLISH` opens, with the layout the menu
+ * belongs to already checked: the right-clicked tab (tab menu) or the active
+ * tab (hamburger). The model tab is not a sheet, so it returns `null` and the
+ * dialog keeps its default selection (every paper layout, status order).
+ */
+export function layoutPublishPreselection(
+  tab: LayoutTabView | null | undefined,
+): readonly number[] | null {
+  if (!tab || tab.id === null) return null;
+  return [tab.id];
+}
+
+/**
  * The label key of a bottom layout-list row. Model and an unnamed layout use
  * catalog keys; a real layout's name is its own label (the translator returns
  * an unknown key verbatim, so the user's drawing text is never replaced by an
@@ -157,12 +173,10 @@ export function layoutTabMenu(
         item(LAYOUT_MENU_IDS.plot, 'file.plot', output.plot, 'PLOT'),
         // Official 2024 order after Plot...: Publish Selected Layouts...,
         // Drafting Standard Setup..., Import Layout as Sheet..., Export Layout
-        // to Model... . Export keeps its real file-export action at the end.
-        pendingItem(
-          LAYOUT_MENU_IDS.publishSelected,
-          'layout.menu.publish_selected',
-          'layout.menu.pending.publish_selected',
-        ),
+        // to Model... . Publish Selected Layouts... opens the Publish Sheets
+        // dialog with this tab preselected (the dialog owns the actual submit);
+        // Export keeps its real file-export action at the end.
+        item(LAYOUT_MENU_IDS.publishSelected, 'layout.menu.publish_selected', true),
         pendingItem(
           LAYOUT_MENU_IDS.draftingStandardSetup,
           'layout.menu.drafting_standard_setup',
@@ -221,11 +235,10 @@ export function layoutHamburgerMenu(
           'layout.menu.select_all_layouts',
           'layout.menu.pending.select_all_layouts',
         ),
-        pendingItem(
-          LAYOUT_MENU_IDS.publishSelected,
-          'layout.menu.publish_selected',
-          'layout.menu.pending.publish_selected',
-        ),
+        // Publish Selected Layouts... opens the Publish Sheets dialog with the
+        // active paper layout preselected (LayoutTabs resolves it from the tab
+        // list; the model tab leaves the dialog's default selection).
+        item(LAYOUT_MENU_IDS.publishSelected, 'layout.menu.publish_selected', true),
       ],
     },
     {

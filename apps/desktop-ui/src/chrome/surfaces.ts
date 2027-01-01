@@ -225,15 +225,26 @@ export function closeExportPdf(): void {
   publish({ ...state, exportPdf: false });
 }
 
-/** Open the Publish Sheets dialog, closing other chrome floats. */
-export function openPublish(): void {
-  publish({ ...CLOSED, publish: true, quickViewRevision: state.quickViewRevision });
+/**
+ * Open the Publish Sheets dialog, closing other chrome floats.
+ *
+ * `preselected` is the layout-list row the dialog starts with checked (the
+ * layout menu's "Publish Selected Layouts..." passes the clicked/active
+ * paper layout); `null` keeps the bare-`PUBLISH` default (every paper layout).
+ */
+export function openPublish(preselected: readonly number[] | null = null): void {
+  publish({
+    ...CLOSED,
+    publish: true,
+    publishPreselected: preselected && preselected.length > 0 ? [...preselected] : null,
+    quickViewRevision: state.quickViewRevision,
+  });
 }
 
 /** Close the Publish Sheets dialog; already closed is a success. */
 export function closePublish(): void {
   if (!state.publish) return;
-  publish({ ...state, publish: false });
+  publish({ ...state, publish: false, publishPreselected: null });
 }
 
 /** Open the Input Search Options dialog, closing other chrome floats. */

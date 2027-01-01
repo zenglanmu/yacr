@@ -112,10 +112,15 @@ test('the reports and refusals state their honest boundaries', async () => {
       `${id} must state its unavailability`,
     );
   }
-  for (const id of ['-LAYER', 'LAYERSTATESAVE', '-SCALELISTEDIT', 'COPYHIST',
+  for (const id of ['-LAYER', 'LAYERSTATESAVE', '-SCALELISTEDIT',
     'LWEIGHT', 'COLOR', '-UNITS']) {
     assert.match(en[`${labelSlug(id)}.hint`], /Read-only|report/i, `${id} must say it is a report: ${en[`${labelSlug(id)}.hint`]}`);
   }
+  // COPYHIST is no longer only a report in the chrome: the typed word copies
+  // the command history text to the clipboard; the host's direct call keeps
+  // its read-only `copyhist.not_tracked` report.
+  assert.match(en['draw.kind.copyhist.hint'], /cop(y|ies)/i);
+  assert.match(en['draw.kind.copyhist.hint'], /clipboard/i);
 });
 
 test('-LAYER is an argument-taking selector whose write forms stay the host\'s call', () => {

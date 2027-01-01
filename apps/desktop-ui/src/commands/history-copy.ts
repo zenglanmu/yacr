@@ -23,8 +23,10 @@
 // panel's `22px` output margin.
 import type { CommandHistoryEntry } from './command-history.ts';
 import type { CommandLogLine } from './command-log.ts';
+import { commandWindowRows } from './command-window.ts';
 import type { CommandWindowRow } from './command-window.ts';
 import type { Translator } from '../i18n.ts';
+import type { CadUnits } from '../cad/units-format.ts';
 
 /** The two-space indent of an attached output line (the panel's output margin). */
 export const HISTORY_OUTPUT_INDENT = '  ';
@@ -123,4 +125,34 @@ export function isHistoryCopyChord(event: HistoryCopyKeyEvent = {}): boolean {
   if (event.altKey === true || event.shiftKey === true) return false;
   if (event.ctrlKey !== true && event.metaKey !== true) return false;
   return typeof event.key === 'string' && event.key.toLowerCase() === 'c';
+}
+
+/** The bare typed word `COPYHIST`: copy the command history text. */
+export const COPYHIST_COMMAND = 'COPYHIST';
+
+/**
+ * Whether typed text is the bare `COPYHIST` selector.
+ *
+ * Only the one token matches (`copyhist`, surrounding whitespace ignored). An
+ * argument form is not this selector and keeps reaching admission (the host
+ * grammar takes no argument), so the chrome never invents a second grammar.
+ */
+export function isCopyHistCommand(text: unknown): boolean {
+  return String(text ?? '').trim().toUpperCase() === COPYHIST_COMMAND;
+}
+
+/**
+ * The F2 text window's exact text: the typed record and the host echo folded by
+ * `commandWindowRows`, then serialized by `commandWindowText`.
+ *
+ * `COPYHIST` and the window's Copy button both call this, so the clipboard can
+ * never carry a different reading from the window the user is looking at.
+ */
+export function commandWindowSnapshotText(
+  entries: readonly CommandHistoryEntry[],
+  logEntries: unknown,
+  t: Translator,
+  units?: CadUnits | null,
+): string {
+  return commandWindowText(commandWindowRows(entries, logEntries, t, units), t);
 }

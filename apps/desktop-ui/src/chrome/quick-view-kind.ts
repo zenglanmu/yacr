@@ -173,6 +173,10 @@ export interface ChromeSurfaceState {
    * [layout...]` and `-PUBLISH` stay the host's typed/router commands).
    */
   readonly publish: boolean;
+  /** Layout ids the open Publish Sheets dialog starts with checked, or `null`
+   *  for the bare-`PUBLISH` default (every paper layout in status order). Only
+   *  the layout menu's "Publish Selected Layouts..." sets this. */
+  readonly publishPreselected: readonly number[] | null;
   /**
    * The Input Search Options dialog (bare `INPUTSEARCHOPTIONS` or the command
    * line's right-click menu). A local-preference dialog: no document needed.
@@ -261,6 +265,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   sheetSet: false,
   exportPdf: false,
   publish: false,
+  publishPreselected: null,
   inputSearchOptions: false,
   classicXref: false,
   classicPanel: null,

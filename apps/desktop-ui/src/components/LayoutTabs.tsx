@@ -17,11 +17,12 @@ import {
   LAYOUT_SWITCH_PREFIX,
   layoutDeleteConfirmMenu,
   layoutHamburgerMenu,
+  layoutPublishPreselection,
   layoutSwitchItemId,
   layoutTabMenu,
 } from '../layout/layout-menu.ts';
 import type { ContextMenuItem } from '../commands/context-menu.ts';
-import { openPageSetup } from '../chrome/surfaces.ts';
+import { openPageSetup, openPublish } from '../chrome/surfaces.ts';
 import { useI18n, useShell } from '../context.ts';
 import { layoutCopyCommand, layoutDeleteCommand, layoutNewCommand, layoutRenameCommand, layoutTabsView, layoutUnsupportedTitle } from '../layout/layout-tabs.ts';
 import type { LayoutTabView } from '../layout/layout-tabs.ts';
@@ -197,6 +198,13 @@ export function LayoutTabs() {
       case LAYOUT_MENU_IDS.export:
         setMenu(null);
         shell.runCommand('EXPORT');
+        break;
+      case LAYOUT_MENU_IDS.publishSelected:
+        setMenu(null);
+        // The right-clicked tab (or the active tab from the hamburger) is the
+        // layout the Publish Sheets dialog preselects; confirming there submits
+        // the existing `PUBLISH PDF <path> [layout...]` line.
+        openPublish(layoutPublishPreselection(current.kind === 'tab' ? current.tab : activeTab));
         break;
       default:
         setMenu(null);

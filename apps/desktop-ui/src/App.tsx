@@ -30,6 +30,9 @@ import { I18nContext, ShellContext, type I18nValue, type ShellValue } from './co
 import type { ContextMenuState } from './commands/context-menu.ts';
 import { useCommandHistory } from './commands/use-command-history.ts';
 import { useLocalSelectors } from './commands/local-selectors.ts';
+import { commandWindowSnapshotText } from './commands/history-copy.ts';
+import { writeClipboardText } from './clipboard.ts';
+import { COPY_HISTORY_COPIED_TOKEN, COPY_HISTORY_EMPTY_TOKEN } from './host/notice.ts';
 import { useLayoutMode } from './layout/use-layout-mode.ts';
 import { MOBILE_DRAWER_CLOSED, mobileDrawerNext } from './layout/mobile-drawer.ts';
 import { useWorkspaceSnapshot, useChromeSurfaceState } from './chrome/use-chrome-store.ts';
@@ -102,6 +105,9 @@ import { useShellSession } from './shell/use-shell-session.ts';
 import { ShellChrome } from './shell/ShellChrome.tsx';
 import { useContextMenuWiring } from './shell/use-context-menu.ts';
 import { useCommandMessageLog, useLocaleSync, useStatusReactions } from './shell/shell-effects.ts';
+
+/** How long the COPYHIST "Copied" status-bar line stays before clearing itself. */
+const COPY_HISTORY_NOTICE_MS = 1500;
 
 /** The single UI document: one in-DOM overlay tree; the host owns the modal gate. */
 export function App() {
@@ -378,6 +384,47 @@ function Shell() {
     });
   }, [t]);
 
+  // `COPYHIST`: the clipboard gets exactly the text the F2 window shows (one
+  // fold of the typed record + host echo through the shared serializer). The
+  // write goes through the one clipboard helper; the outcome is the status
+  // bar's own line, never an invented "Copied". An empty history leaves the
+  // clipboard untouched and says so.
+  const copyNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (copyNoticeTimer.current !== null) clearTimeout(copyNoticeTimer.current);
+  }, []);
+  const copyCommandHistory = useCallback(() => {
+    const text = commandWindowSnapshotText(
+      commandHistory.entries,
+      status?.commandLog ?? [],
+      t,
+      status?.units ?? null,
+    );
+    if (copyNoticeTimer.current !== null) {
+      clearTimeout(copyNoticeTimer.current);
+      copyNoticeTimer.current = null;
+    }
+    if (text === '') {
+      setError(COPY_HISTORY_EMPTY_TOKEN);
+      return;
+    }
+    void writeClipboardText(text).catch(() => false).then(copied => {
+      if (copyNoticeTimer.current !== null) {
+        clearTimeout(copyNoticeTimer.current);
+        copyNoticeTimer.current = null;
+      }
+      if (!copied) {
+        setError(t('command.history.copy_failed'));
+        return;
+      }
+      setError(COPY_HISTORY_COPIED_TOKEN);
+      copyNoticeTimer.current = setTimeout(() => {
+        copyNoticeTimer.current = null;
+        setError(current => (current === COPY_HISTORY_COPIED_TOKEN ? '' : current));
+      }, COPY_HISTORY_NOTICE_MS);
+    });
+  }, [commandHistory.entries, status, t]);
+
   // Chrome-local selectors are answered here; a router line falls through.
   const runLocalSelector = useLocalSelectors({
     layout,
@@ -395,6 +442,7 @@ function Shell() {
     openSheetSet,
     openExportPdf,
     openPublish,
+    copyCommandHistory,
     openInputSearchOptions,
     openDrawingProperties,
     openDimensionStyle,

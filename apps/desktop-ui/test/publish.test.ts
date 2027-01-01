@@ -171,6 +171,7 @@ test('opening the Publish Sheets dialog closes the other chrome floats and closi
   assert.equal(chromeSurfaceSnapshot().plot, true);
   openPublish();
   assert.equal(chromeSurfaceSnapshot().publish, true);
+  assert.equal(chromeSurfaceSnapshot().publishPreselected, null, 'bare PUBLISH keeps the default selection');
   assert.equal(chromeSurfaceSnapshot().plot, false);
   openExportPdf();
   assert.equal(chromeSurfaceSnapshot().exportPdf, true);
@@ -180,6 +181,33 @@ test('opening the Publish Sheets dialog closes the other chrome floats and closi
   assert.equal(chromeSurfaceSnapshot().publish, false);
   closePublish();
   assert.equal(chromeSurfaceSnapshot().publish, false, 'closing twice is a success');
+});
+
+test('Publish Selected Layouts opens the same dialog with the chosen layout preselected', () => {
+  // The layout menu passes the clicked/active layout id through openPublish;
+  // the dialog starts with exactly that sheet checked and submits the real
+  // `PUBLISH PDF <path> <layout>` line for it.
+  openPublish([2]);
+  assert.equal(chromeSurfaceSnapshot().publish, true);
+  assert.deepEqual(chromeSurfaceSnapshot().publishPreselected, [2]);
+  assert.equal(
+    publishCommand('/tmp/out.pdf', publishLayoutsOf(STATUS), chromeSurfaceSnapshot().publishPreselected),
+    'PUBLISH PDF /tmp/out.pdf "Sheet A"',
+  );
+  // A fresh open copies the list (the caller's array cannot mutate the store);
+  // an empty list is the bare-PUBLISH default, never an empty sheet selection.
+  const chosen = [1];
+  openPublish(chosen);
+  chosen.push(2);
+  assert.deepEqual(chromeSurfaceSnapshot().publishPreselected, [1]);
+  openPublish([]);
+  assert.equal(chromeSurfaceSnapshot().publishPreselected, null);
+  closePublish();
+  assert.equal(chromeSurfaceSnapshot().publishPreselected, null);
+  // Opening another float replaces the preselection with the closed state.
+  openPublish([1]);
+  openExportPdf();
+  assert.equal(chromeSurfaceSnapshot().publishPreselected, null);
 });
 
 test('the Publish Sheets dialog, wiring and bilingual catalogs state the real publish', async () => {
@@ -246,10 +274,16 @@ test('the Publish Sheets dialog, wiring and bilingual catalogs state the real pu
   assert.match(component, /shell\.status\?\.error/);
   assert.match(component, /role="alert"/);
   assert.match(component, /publishLayoutsOf\(shell\.status\)/);
+  assert.match(component, /preselected\?: readonly number\[\] \| null/);
+  assert.match(component, /useState<readonly number\[\] \| null>/);
+  assert.match(component, /preselected === null \? null : \[\.\.\.preselected\]/);
+  assert.match(component, /useEffect\(\(\) => \{/);
 
   const chrome = await readModule('components/ChromeSurfaces.tsx');
   assert.match(chrome, /state\.publish/);
-  assert.match(chrome, /<PublishDialog onClose=\{closePublish\} \/>/);
+  assert.match(chrome, /<PublishDialog/);
+  assert.match(chrome, /onClose=\{closePublish\}/);
+  assert.match(chrome, /preselected=\{state\.publishPreselected\}/);
 
   const app = await readModule('App.tsx');
   assert.match(app, /openPublish/);

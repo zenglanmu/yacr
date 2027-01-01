@@ -15,7 +15,7 @@
 // never applies the DSD target/options and never changes the sheet selection
 // from it. The dialog never touches the filesystem and never fakes a result:
 // a host refusal is shown verbatim.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -40,19 +40,27 @@ import './PublishDialog.css';
 
 export interface PublishDialogProps {
   readonly onClose: () => void;
+  /**
+   * Layout ids to check initially (the layout menu's "Publish Selected
+   * Layouts..." passes the clicked/active paper layout). `null` keeps the
+   * bare-`PUBLISH` default (every paper layout, status order).
+   */
+  readonly preselected?: readonly number[] | null;
 }
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
-export function PublishDialog({ onClose }: PublishDialogProps) {
+export function PublishDialog({ onClose, preselected = null }: PublishDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const initialRef = useRef<HTMLInputElement | null>(null);
   const [pathDraft, setPathDraft] = useState('');
-  const [chosen, setChosen] = useState<readonly number[] | null>(null);
+  const [chosen, setChosen] = useState<readonly number[] | null>(
+    () => (preselected === null ? null : [...preselected]),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<{ path: string; count: number } | null>(null);
@@ -62,6 +70,13 @@ export function PublishDialog({ onClose }: PublishDialogProps) {
   const [dsdReason, setDsdReason] = useState('');
 
   useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
+
+  // A new open request with a different preselection (a re-open while the
+  // dialog is already mounted) resets the check list; the user's own edits do
+  // not change this prop, so they are never overwritten.
+  useEffect(() => {
+    setChosen(preselected === null ? null : [...preselected]);
+  }, [preselected]);
 
   const rows = useMemo(() => publishLayoutsOf(shell.status), [shell.status?.layouts]);
   // Until the user changes it the selection follows the host's list (all
