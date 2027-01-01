@@ -433,6 +433,58 @@ fn attext_dxf_with_template_writes_template_ordered_attribs_and_bl_fields() {
 }
 
 #[test]
+fn attext_dxf_with_template_ignores_cdf_delimiter_directives() {
+    // R63: `C:QUOTE` / `C:DELIM` are CDF-only template records. DXF has no
+    // quote character or field delimiter, so the same template produces the
+    // same evidence regardless of the directives and never refuses a value for
+    // containing the custom quote/delimiter character.
+    let dir = temp_dir("attext-dxf-directives");
+    let plain = attext_template(&dir, "plain.txt", "ROOM C020000\nFLOOR N004001\n");
+    let directed = attext_template(
+        &dir,
+        "directed.txt",
+        "C:QUOTE \"\nC:DELIM ;\nROOM C020000\nFLOOR N004001\n",
+    );
+    let (session, ids) = session_with_inserts(
+        Rc::new(NativeFiles),
+        &[vec![("ROOM", "A;1 'q' \"x\""), ("FLOOR", "2.5")]],
+    );
+    select(&session, &ids);
+    let plain_out = dir.join("plain.dxf");
+    let directed_out = dir.join("directed.dxf");
+    for (template, target) in [(plain, plain_out.clone()), (directed, directed_out.clone())] {
+        session
+            .command(&format!(
+                "ATTEXT {} DXF TEMPLATE {}",
+                target.display(),
+                template.display()
+            ))
+            .expect("DXF extraction ignores the CDF quote/delimiter directives");
+    }
+    let plain_text = std::fs::read_to_string(&plain_out).unwrap();
+    let directed_text = std::fs::read_to_string(&directed_out).unwrap();
+    assert_eq!(directed_text, plain_text);
+    let records = attext_dxf_records(&directed_text);
+    let attribs: Vec<(String, String)> = records
+        .iter()
+        .filter(|(kind, _)| kind.as_str() == "ATTRIB")
+        .map(|(_, pairs)| {
+            (
+                attext_dxf_group(pairs, 2).expect("tag"),
+                attext_dxf_group(pairs, 1).expect("value"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        attribs,
+        vec![
+            ("ROOM".to_string(), "A;1 'q' \"x\"".to_string()),
+            ("FLOOR".to_string(), "2.5".to_string()),
+        ]
+    );
+}
+
+#[test]
 fn attext_dxf_refusals_leave_no_file() {
     let dir = temp_dir("attext-dxf-refusals");
     let out = dir.join("out.dxf");

@@ -51,7 +51,7 @@
 - **SLICE Object/Surface**：Surface 仅精确平面 B-rep 面（需显示缓存 `face_sources` 面键）；Object 仅 CIRCLE/ARC/ELLIPSE/开闭 POLYLINE；SPLINE/POINT/MESH/INSERT/TEXT/body 等拒绝；块成员拒绝；选项随捕获取消丢弃；Linux/Web 之外 typed tool-input 载体未接；真实内核面平面切分 NOT RUN。
 - **F2 历史窗口**：本地窗口独立于宿主 TEXTSCR 文本屏幕；真实窗口/焦点/滚动/屏幕阅读器/移动端键盘未验证；`aria-modal` 使 type-ahead/Concept 快捷键在窗口打开时暂停（预期）；F2 语义改变（不再切命令行高度）。
 - **跨表 AcExpr**：仅 `table(%<\_ObjIdx n>%)` 经 `object_refs` 解析；`\_ObjId` 原始句柄/无 resolver 不支持；跨表整数在 TEXT 宿主显示六位小数（未完全复刻上游 Num::Int）；`field_expr.rs` 1000 行满额、`field_eval.rs` 987。
-- **ATTEXT**：DXF 提取 `attext.dxf_unsupported`；`-ATTEXT` 仍拒绝；无模板 CDF 为本仓扩展；模板仅属性 tag 字段（无 `BL:`/`C:QUOTE`/`C:DELIM`）；CDF 单引号不转义/ SDF 不截断（拒绝）；不特判 constant；无提取向导；全图提取不支持。
+- **ATTEXT**：R61 状态：DXF 提取 `attext.dxf_unsupported`；`-ATTEXT` 仍拒绝；无模板 CDF 为本仓扩展；模板仅属性 tag 字段（无 `BL:`/`C:QUOTE`/`C:DELIM`）；CDF 单引号不转义/ SDF 不截断（拒绝）；不特判 constant；无提取向导；全图提取不支持。**R62/R63 已 supersede**：DXF 有界提取子集、15 个 `BL:` 字段与 `C:QUOTE`/`C:DELIM` 指令已支持（见 `docs/validation-attext-template-r63.md`）；`-ATTEXT` 仍拒绝。
 - **MLEADER 交互/顶点编辑**：交互无 `PATHTYPE` 选项（按样式）；顶点编辑坐标为平面 z=0（非 z=0 平面 leader 拒绝）；ADD/REMOVE 仍引线语义；`ADDVERTEX` 不能插到 dogleg_start 之后、`REMOVEVERTEX` 不能删结构端点；创建预算 64 vs 顶点上限 1024。
 - **HPGAPTOL 边界编辑**：仅 HATCHEDIT LINE/ARC 源与关联重建；`HATCHEDIT` 内部点式 ASSOCIATE 未桥接；关联重建不追加 `hatch.gap_bridged`；`hatch_gap_tolerance` 瞬态（直接 cad-db 写默认 0；保存重开不保留）。
 - **FILLETEDGE/CHAMFEREDGE 多边**：一次 ≤32 边；同一原边不同 seed 不去重（二次通常 `solid.edge_not_found` 整命令拒绝）；真实内核两条边契约（cad-cli-tools 新测试）未在 lane 运行（主控运行见上）；`draw_tool/tests.rs` arity 断言改 `AtLeast(1)`。

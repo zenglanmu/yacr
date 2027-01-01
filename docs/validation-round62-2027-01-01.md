@@ -49,7 +49,7 @@
 - **BEDIT/BCLOSE**：克隆成员在块坐标、无独立编辑空间/淡显/隔离，SAVE 前实例仍画旧定义；动态块全成员克隆；`block_changed` 精确比较定义+metadata；DISCARD 不删已移出模型空间的副本；`BSAVE`/`BSAVEAS` 仍拒绝；无对话框；`bedit.block_edit_active` 反向守卫影响 REFEDIT；无新持久化（块行/成员已有）。
 - **PUBLISH**：仅 PDF 子集；DWF/DWFx/BP3/多文档/后台/日志/绘图仪拒绝；DSD 仅当前文档（外部 DWG 拒绝、`[Target]`/选项不应用、无日志）；≤64 页同步无进度/取消；Publish Selected Layouts 菜单项仍 pending；EXPORTPDF 行文档仍写只读报告（历史）。
 - **FLATSHOT**：仅 LINE 段（显示三角化采样，不保留精确 ARC/CIRCLE）；仅模型空间顶层 Body3d/Mesh（混合选择整命令拒绝）；无 REPLACE/EXPORT/对话框；输出块+两层+INSERT；源可见性不参与过滤；HLR 为显示三角化非解析 B-Rep。
-- **ATTEXT DXF**：本仓有界 ASCII DXF 子集（非 `.dxx` 裸流字节兼容）；ATTRIB/SEQEND 无组 5/8、flags 恒 0、无块定义/表/对象；不支持 MINSERT、`BL:LEVEL != 1`、逐属性层/句柄；`C:QUOTE`/`C:DELIM` 拒绝；`-ATTEXT` 拒绝；无向导。
+- **ATTEXT DXF**：本仓有界 ASCII DXF 子集（非 `.dxx` 裸流字节兼容）；ATTRIB/SEQEND 无组 5/8、flags 恒 0、无块定义/表/对象；不支持 MINSERT、`BL:LEVEL != 1`、逐属性层/句柄；`C:QUOTE`/`C:DELIM` 在 R62 拒绝（**R63 已 supersede**：两条 CDF 指令已支持，见 `docs/validation-attext-template-r63.md`）；`-ATTEXT` 仍拒绝；无向导。
 - **图层状态 UI**：无 `current`（store 不跟踪）；摘要优先 cad_status 块；未在浏览器渲染验证。
 - **DIMBREAK sources**：静态断口（无 sources，含旧记录）不重算；源变不支持几何时移除其断口（不是保留）；来源类诊断仅当源实体本身被本命令改变/删除；维度自身移动导致不与未变源相交仅 `dimbreak.rebuilt`；维度层 locked/frozen 跳过；源层 off/frozen 仍重建；STRETCH 维度自身清装饰；DXF/DWG 不写 sources。
 - **CONVTOMESH**：输出恒网格非精确 B-Rep（`face_sources` 清空、UV/PBR 仅源显示网格已有才复制）；精确三角化仅接受 Success 完整面集；纯 Mesh 空操作成功；`CONVTONURBS`/`CONVTOSOLID` 仍拒绝；同步+显式预算无进度；真实 solidcore 盒体契约（24 顶点/12 三角）已跑。
