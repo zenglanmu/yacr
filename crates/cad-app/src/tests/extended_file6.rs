@@ -389,6 +389,63 @@ fn bare_exportpdf_is_a_read_only_report_pointing_at_the_path_form() {
 }
 
 #[test]
+fn bare_publish_is_a_read_only_report_pointing_at_the_typed_forms() {
+    let (mut app, mut session) = application_with_document();
+    let before = revision(&app);
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::Publish)
+        .expect("PUBLISH is a report, not an error");
+    assert!(outcome.changes.is_none());
+    let report = diagnostic(&outcome, "publish.needs_payload");
+    assert!(
+        report.message.contains("PUBLISH PDF <path.pdf>"),
+        "{}",
+        report.message
+    );
+    assert!(
+        report
+            .message
+            .contains("PUBLISH DSD <path.dsd> PDF <path.pdf>"),
+        "{}",
+        report.message
+    );
+    assert!(
+        report.message.contains("Publish Sheets"),
+        "{}",
+        report.message
+    );
+    assert!(
+        report.message.contains("nothing was changed"),
+        "{}",
+        report.message
+    );
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+}
+
+#[test]
+fn bare_publish_report_is_viewer_legal_and_refuses_a_payload() {
+    let (mut app, mut session) = application_with_document();
+    session
+        .switch_mode(AppMode::Viewer)
+        .expect("switch to Viewer");
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::Publish)
+        .expect("the bare PUBLISH report is Viewer-legal");
+    assert!(diagnostic(&outcome, "publish.needs_payload")
+        .message
+        .contains("nothing was changed"));
+    let before = revision(&app);
+    let refused = app.execute(
+        &mut session,
+        command(
+            CommandId::Extended(ExtendedCommandId::Publish),
+            CommandPayload::Points(vec![point(1.0, 2.0)]),
+        ),
+    );
+    assert!(refused.is_err(), "PUBLISH takes no payload");
+    assert_eq!(revision(&app), before);
+}
+
+#[test]
 fn a_wave6_report_payload_is_refused_and_changes_nothing() {
     let (mut app, mut session) = application_with_document();
     let before = revision(&app);

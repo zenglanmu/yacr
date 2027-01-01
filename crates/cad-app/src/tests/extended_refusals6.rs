@@ -2,7 +2,9 @@
 //! `CLOSEALLOTHER`, `QQUIT`, `QUIT`, `PROPULATE`, `PLOTTERMANAGER`,
 //! `STYLESMANAGER`, `EXPORTSETTINGS`, `PREVIEW`, `EXPORTLAYOUT`, `PLOTSTAMP`,
 //! `-PLOTSTAMP`, `-PLOT`, `-EXPORT`, `ETRANSMIT`, `-ETRANSMIT`, `ARCHIVE`,
-//! `-ARCHIVE`, `PUBLISH`, `-PUBLISH`, `AUTOPUBLISH`.
+//! `-ARCHIVE`, `-PUBLISH`, `AUTOPUBLISH`. (Bare `PUBLISH` is a read-only host
+//! report naming the typed `PUBLISH PDF`/`PUBLISH DSD` session forms; see
+//! `extended_file6`.)
 //!
 //! Each name is admitted by the vocabulary and refused with
 //! `CadError::Unsupported` carrying a **stable** reason. A refusal must write
@@ -11,7 +13,7 @@
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 24] = [
+const REFUSALS: [(ExtendedCommandId, &str); 23] = [
     (
         ExtendedCommandId::SaveAll,
         "saveall.single_document: this build has one document; use SAVE",
@@ -92,10 +94,6 @@ const REFUSALS: [(ExtendedCommandId, &str); 24] = [
     (
         ExtendedCommandId::DashArchive,
         "-archive.unsupported: no sheet-set archive packaging model",
-    ),
-    (
-        ExtendedCommandId::Publish,
-        "publish.unsupported: no batch publish model",
     ),
     (
         ExtendedCommandId::DashPublish,

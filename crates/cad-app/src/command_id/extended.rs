@@ -386,9 +386,11 @@ pub enum ExtendedCommandId {
     Archive,
     /// `-ARCHIVE`: the command-line spelling of the same refusal.
     DashArchive,
-    /// `PUBLISH`: no batch publish model.
+    /// `PUBLISH`: the bare host form is a read-only report; the typed
+    /// `PUBLISH PDF ...` / `PUBLISH DSD ...` forms are session argument
+    /// commands that write one multi-page PDF through the host file channel.
     Publish,
-    /// `-PUBLISH`: the command-line spelling of the same refusal.
+    /// `-PUBLISH`: the command-line spelling keeps its Wave 6 refusal.
     DashPublish,
     /// `AUTOPUBLISH`: no automatic publish model.
     AutoPublish,

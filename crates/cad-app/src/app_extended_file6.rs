@@ -17,6 +17,13 @@
 //! is handled by `cad-ui-core`'s session argument command, so no host file I/O
 //! is re-implemented in `cad-app`.
 //!
+//! The bare `PUBLISH` form is the same kind of read-only report
+//! (`publish.needs_payload`): the typed `PUBLISH PDF <path.pdf> [layout...]`
+//! and `PUBLISH DSD <path.dsd> PDF <path.pdf>` forms are handled by
+//! `cad-ui-core`'s session argument command through the same host renderer and
+//! named-file channel, and the chrome's bare command opens the Publish Sheets
+//! dialog. `-PUBLISH` and `AUTOPUBLISH` keep their Wave 6 named refusals.
+//!
 //! The log tokens and the two capability reports open no transaction, bump no
 //! revision, record no `cad-history` entry and publish no `ChangeSet`, so their
 //! forms are Viewer-legal. A `DWGPROPS` write records a header-only change and
@@ -41,6 +48,7 @@ impl Application {
             ExtendedCommandId::DwgProps => self.dwgprops(session, command),
             ExtendedCommandId::DwfFormat => self.dwfformat(command),
             ExtendedCommandId::ExportPdf => self.exportpdf(command),
+            ExtendedCommandId::Publish => self.publish(command),
             other => Err(CadError::Invariant(format!(
                 "not a Wave 6 file/plot command: {other:?}"
             ))),
@@ -236,6 +244,26 @@ impl Application {
             "EXPORTPDF: the bare form writes nothing; use `EXPORTPDF <path.pdf>` to write every \
              non-empty paper-space layout to one multi-page PDF through the host file channel \
              (the chrome's bare command opens the path prompt); nothing was changed"
+                .into(),
+        )]))
+    }
+
+    /// Bare `PUBLISH`: read-only report — the typed forms do the publish.
+    ///
+    /// `PUBLISH PDF <path.pdf> [layout...]` and `PUBLISH DSD <path.dsd> PDF
+    /// <path.pdf>` are typed session argument commands handled by `cad-ui-core`
+    /// (the same host renderer and named-file channel as `EXPORTPDF`); the bare
+    /// token opens the chrome's Publish Sheets dialog and this payload-free
+    /// host command writes nothing.
+    fn publish(&self, command: &Command) -> CadResult<CommandOutcome> {
+        require_none_payload(command, "PUBLISH")?;
+        let _drawing = document_drawing(self, command)?;
+        Ok(report_outcome(vec![diagnostic(
+            "publish.needs_payload",
+            "PUBLISH: the bare form writes nothing; use `PUBLISH PDF <path.pdf> [layout...]` to \
+             write selected paper-space layouts to one multi-page PDF, or `PUBLISH DSD \
+             <path.dsd> PDF <path.pdf>` for the current drawing's DSD sheets (the chrome's bare \
+             command opens the Publish Sheets dialog); nothing was changed"
                 .into(),
         )]))
     }

@@ -158,7 +158,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // `EXPORTPDF <path.pdf>`: the multi-page layout PDF destination.
             "EXPORTPDF",
             // `PUBLISH PDF <path.pdf> [layout...]`: the selected-layout PDF
-            // subset of PUBLISH (bare `PUBLISH` keeps its named refusal).
+            // subset of PUBLISH (bare `PUBLISH` is a read-only host report
+            // naming the typed forms; `-PUBLISH` keeps its named refusal).
             "PUBLISH",
             // `WBLOCK <block-name> <path.dxf|path.dwg>` / `-WBLOCK …`: the
             // typed block-to-file form (bare selectors keep their refusal).

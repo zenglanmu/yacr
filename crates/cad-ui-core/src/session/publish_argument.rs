@@ -1,4 +1,3 @@
-
 impl CadSession {
     /// Apply one typed `PUBLISH` line (the PDF subset or the current-drawing
     /// DSD subset).
@@ -29,37 +28,50 @@ impl CadSession {
 
     /// The existing `PUBLISH PDF <path.pdf> [layout...]` subset.
     fn publish_pdf_subset(&self, path: String, layouts: Vec<String>) -> Result<(), String> {
-        let export = if layouts.is_empty() {
-            match self.core.export_pdf_layouts() {
-                Ok(export) => export,
-                Err(error) => {
-                    return self.refuse_argument(format!(
-                        "publish.render_failed: {}; nothing was written",
-                        cad_error_text(&error)
-                    ))
-                }
-            }
-        } else {
-            let ids = {
-                let controller = self.core.controller.borrow();
-                let Some(drawing) = controller.drawing() else {
-                    return self.refuse_argument(
-                        "publish.no_document: no drawing is open; nothing was written".into(),
-                    );
-                };
+        // Resolve the pages and check the bounded page budget **before** the
+        // host renders anything: the drawing is the authority for both the
+        // named layouts and the non-empty paper subset.
+        let (selected, page_count) = {
+            let controller = self.core.controller.borrow();
+            let Some(drawing) = controller.drawing() else {
+                return self.refuse_argument(
+                    "publish.no_document: no drawing is open; nothing was written".into(),
+                );
+            };
+            if layouts.is_empty() {
+                let count = drawing
+                    .layouts()
+                    .filter(|layout| {
+                        layout.id != LayoutId(0)
+                            && !(drawing.layout_entities(layout.id).is_empty()
+                                && layout.viewports.is_empty())
+                    })
+                    .count();
+                (None, count)
+            } else {
                 match resolve_selected_layouts(drawing.as_ref(), &layouts) {
-                    Ok(ids) => ids,
+                    Ok(ids) => {
+                        let count = ids.len();
+                        (Some(ids), count)
+                    }
                     Err(reason) => return self.refuse_argument(reason),
                 }
-            };
-            match self.core.export_pdf_layouts_selected(&ids) {
-                Ok(export) => export,
-                Err(error) => {
-                    return self.refuse_argument(format!(
-                        "publish.render_failed: {}; nothing was written",
-                        cad_error_text(&error)
-                    ))
-                }
+            }
+        };
+        if page_count > cad_host::save::MAX_PDF_LAYOUT_PAGES {
+            return self.refuse_argument(page_budget_reason(page_count));
+        }
+        let rendered = match &selected {
+            Some(ids) => self.core.export_pdf_layouts_selected(ids),
+            None => self.core.export_pdf_layouts(),
+        };
+        let export = match rendered {
+            Ok(export) => export,
+            Err(error) => {
+                return self.refuse_argument(format!(
+                    "publish.render_failed: {}; nothing was written",
+                    cad_error_text(&error)
+                ))
             }
         };
         if export.page_names.is_empty() {
@@ -181,6 +193,9 @@ impl CadSession {
                 Err(reason) => return self.refuse_argument(reason),
             }
         };
+        if ids.len() > cad_host::save::MAX_PDF_LAYOUT_PAGES {
+            return self.refuse_argument(page_budget_reason(ids.len()));
+        }
         let export = match self.core.export_pdf_layouts_selected(&ids) {
             Ok(export) => export,
             Err(error) => {
@@ -391,6 +406,15 @@ fn skipped_suffix(skipped_empty: &[String]) -> String {
             skipped_empty.join(", "),
         )
     }
+}
+
+/// The stable refusal for a page batch above [`cad_host::save::MAX_PDF_LAYOUT_PAGES`].
+fn page_budget_reason(selected: usize) -> String {
+    format!(
+        "publish.page_budget: at most {} paper layouts can be rendered to one PDF at once; \
+         this selection has {selected}; nothing was written",
+        cad_host::save::MAX_PDF_LAYOUT_PAGES
+    )
 }
 
 /// The stable refusal for a failed write, or the host-less runtime marker.

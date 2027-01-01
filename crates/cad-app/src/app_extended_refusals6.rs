@@ -1,6 +1,6 @@
 //! Wave 6 **named refusals** over the file / plot / export surfaces.
 //!
-//! Twenty-four AutoCAD 2026 names describe features this build has no model or
+//! Twenty-three AutoCAD 2026 names describe features this build has no model or
 //! API for: multi-document operations (`SAVEALL`, `QNEW`, `CLOSEALL`,
 //! `CLOSEALLOTHER`), reopen-to-source (`REVERT`), host-owned application exit
 //! (`QQUIT`, `QUIT`), property propagation (`PROPULATE`), plotter and plot-style
@@ -8,7 +8,7 @@
 //! `-PLOTSTAMP`), export settings/preview/layout (`EXPORTSETTINGS`, `PREVIEW`,
 //! `EXPORTLAYOUT`), the command-line plot/export spellings (`-PLOT`, `-EXPORT`),
 //! and packaging/publishing (`ETRANSMIT`, `-ETRANSMIT`, `ARCHIVE`, `-ARCHIVE`,
-//! `PUBLISH`, `-PUBLISH`, `AUTOPUBLISH`).
+//! `-PUBLISH`, `AUTOPUBLISH`).
 //!
 //! Each name is admitted by the vocabulary and then refused with
 //! `CadError::Unsupported` carrying a **stable** reason string. A refusal writes
@@ -79,7 +79,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         ExtendedCommandId::DashArchive => {
             "-archive.unsupported: no sheet-set archive packaging model"
         }
-        ExtendedCommandId::Publish => "publish.unsupported: no batch publish model",
         ExtendedCommandId::DashPublish => "-publish.unsupported: no batch publish model",
         ExtendedCommandId::AutoPublish => "autopublish.unsupported: no automatic publish model",
         other => {

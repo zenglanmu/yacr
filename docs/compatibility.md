@@ -2440,7 +2440,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `-ETRANSMIT` | **部分实现（具名拒绝）**：`-etransmit.unsupported: no eTransmit/zip packaging model` | 同上 |
 | `ARCHIVE` | **部分实现（具名拒绝）**：`archive.unsupported: no sheet-set archive packaging model` | 同上 |
 | `-ARCHIVE` | **部分实现（具名拒绝）**：`-archive.unsupported: no sheet-set archive packaging model` | 同上 |
-| `PUBLISH` | **部分实现（具名拒绝）**：`publish.unsupported: no batch publish model` | 同上 |
+| `PUBLISH` | **部分实现（R62：PDF/DSD 子集）**：`PUBLISH PDF <path.pdf> [layout...]` 按给定顺序（省略布局 = 全部非空纸面布局并跳过空布局；Model 行不是页面）经 `export_pdf_layouts`/`export_pdf_layouts_selected` + `plan_plot_for_record` 生成一个多页 PDF（每页按该布局 PLOTSETTINGS 的纸尺寸/边距/旋转/比例），经宿主 `write_named_file` 原子写盘；`PUBLISH DSD <path.dsd> PDF <path.pdf>` 仅发布 DSD 中确认属于当前打开 `.dwg`、Setup 为空、非 model/非空/不重复的布局（按 DSD 顺序；`[Target]`/发布选项不应用、无 `.csv` 日志；外部 DWG `publish.dsd.foreign_dwg`）。只读不改图（无事务/修订/undo，Viewer-legal）；无文件系统 `unsupported-runtime: publish`；未知/重复/空/Model 布局、无文档、写失败均写前具名拒绝零写入；每批同步上限 64 页（`publish.page_budget`，无 worker/进度/取消）。chrome 裸 `PUBLISH` 打开 Publish Sheets 对话框，宿主裸 `PUBLISH` 为只读报告 `publish.needs_payload` | 仍缺 DWF/DWFx、BP3、多文档/图纸集、后台发布、发布日志、绘图仪/打印样式与进度/取消；DSD 仅当前 `.dwg`，不能跨文件图纸集；无真实设备/打印输出证据 |
 | `-PUBLISH` | **部分实现（具名拒绝）**：`-publish.unsupported: no batch publish model` | 同上 |
 | `AUTOPUBLISH` | **部分实现（具名拒绝）**：`autopublish.unsupported: no automatic publish model` | 同上 |
 

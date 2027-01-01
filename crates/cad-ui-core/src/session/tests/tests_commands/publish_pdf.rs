@@ -1,4 +1,3 @@
-
 /// A strategy that serves a real filesystem through the platform carrier.
 struct NativeFiles;
 
@@ -196,6 +195,38 @@ fn install_multi_sheet_drawing(session: &CadSession) {
     builder.insert_entity(paper_line(101, 1, 1, 40.0)).unwrap();
     builder.insert_entity(paper_line(102, 2, 2, 60.0)).unwrap();
     builder.insert_entity(model_line(201, 20.0)).unwrap();
+    install_drawing(session, builder.finish().unwrap());
+}
+
+/// `count` non-empty A4 paper layouts named `L1..L{count}`, each with one
+/// paper line. Used by the bounded page-budget contracts.
+fn install_many_layout_drawing(session: &CadSession, count: usize) {
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    for (id, name) in [(0u128, "0"), (1, "WALLS")] {
+        builder
+            .insert_layer(cad_db::Layer {
+                id: cad_domain::LayerId(id),
+                name: name.into(),
+                visible: true,
+            })
+            .unwrap();
+    }
+    for index in 0..count {
+        let id = (index + 1) as u128;
+        builder
+            .insert_layout(cad_db::Layout {
+                id: cad_domain::LayoutId(id),
+                name: format!("L{id}"),
+                viewports: Vec::new(),
+            })
+            .unwrap();
+        builder
+            .set_plot_settings(plot_record(id, 210.0, 297.0, cad_db::PlotRotation::None))
+            .unwrap();
+        builder
+            .insert_entity(paper_line(1000 + id, id, 1, 40.0))
+            .unwrap();
+    }
     install_drawing(session, builder.finish().unwrap());
 }
 
@@ -437,6 +468,30 @@ fn publish_pdf_without_layout_arguments_publishes_every_non_empty_paper_layout()
     }
     assert_eq!(drawing_revision(&session), before);
     assert_eq!(can_undo(&session), undo_before);
+}
+
+#[test]
+fn publish_pdf_is_viewer_legal_and_leaves_the_drawing_untouched() {
+    let dir = temp_dir("viewer");
+    let path = dir.join("viewer.pdf");
+    let session = session_with_resources(Rc::new(NativeFiles));
+    install_multi_sheet_drawing(&session);
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .session
+        .switch_mode(cad_app::AppMode::Viewer)
+        .expect("switch to Viewer");
+    let before = drawing_revision(&session);
+    let undo_before = can_undo(&session);
+    session
+        .command(&format!("PUBLISH PDF {} Layout1", path.display()))
+        .expect("a read-only publish is Viewer-legal");
+    let bytes = std::fs::read(&path).expect("the Viewer publish wrote the PDF");
+    assert!(String::from_utf8_lossy(&bytes).starts_with("%PDF-1.4\n"));
+    assert_eq!(drawing_revision(&session), before, "no revision bump");
+    assert_eq!(can_undo(&session), undo_before, "no undo entry");
 }
 
 #[test]
