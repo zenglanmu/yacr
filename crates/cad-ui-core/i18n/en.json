@@ -2575,7 +2575,7 @@
   "draw.kind.subtract": "Subtract",
   "draw.kind.subtract.hint": "Needs at least two selected solid bodies: SUBTRACT removes every later body from the first in a background job. Curved bodies are refused until P2, and the drawing changes only when the job settles.",
   "draw.kind.slice": "Slice",
-  "draw.kind.slice.hint": "Selects one exact closed solid, then defines the cutting plane: pick three points by default, or type XY, YZ, ZX, Zaxis or View before the first point (XY/YZ/ZX/View take one point on the plane, Zaxis takes a base point and a point on its normal, View uses the current view plane). Both exact halves replace the source solid in one undo step. When the plane cannot split the solid into two positive-volume halves, a message is shown and the drawing stays unchanged.",
+  "draw.kind.slice.hint": "Selects one exact closed solid, then defines the cutting plane: pick three points by default, or type XY, YZ, ZX, Zaxis, View, Object or Surface before the first point (XY/YZ/ZX/View take one point on the plane, Zaxis takes a base point and a point on its normal, View uses the current view plane, Object picks a planar 2D object — a CIRCLE, ARC, ELLIPSE or planar POLYLINE — and Surface picks a planar face of an exact body). Both exact halves replace the source solid in one undo step. When the plane cannot split the solid into two positive-volume halves, a message is shown and the drawing stays unchanged.",
   "draw.kind.thicken": "Thicken",
   "draw.kind.thicken.hint": "Offset one selected planar sheet body along its outward normal by `thickenDistance` into a closed solid; only single-shell, single-planar-face, single-straight-outer-loop sheets are supported, and the source sheet is replaced.",
   "draw.kind.presspull": "Press/Pull",
@@ -11544,6 +11544,8 @@
   "tool.prompt.slice.second_point": "Pick the second point of the cutting plane",
   "tool.prompt.slice.third_point": "Pick the third point of the cutting plane",
   "tool.prompt.slice.ready": "Cutting plane defined; press Enter to split the solid into two halves",
+  "tool.prompt.slice.pick_object": "Pick a planar 2D object for the cutting plane (a CIRCLE, ARC, ELLIPSE or planar POLYLINE)",
+  "tool.prompt.slice.pick_surface": "Pick a planar face of an exact 3D body for the cutting plane",
   "status.tool_parameter.interfere_create": "Create interference solids",
   "status.tool_parameter.interfere_create.hint": "When this is on, INTERFERE creates one exact intersection solid for every overlapping pair (at most four exact pairs per run); when it is off, INTERFERE only reports the interference. The default is off."
 }

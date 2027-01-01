@@ -79,8 +79,9 @@ pub(in crate::session) fn cad_tool(
                 None
             },
             // The live SLICE cutting-plane option (`xy`/`yz`/`zx`/`zaxis`/
-            // `view`), absent for the default `3points` and every other tool;
-            // the chrome only names the option's own capture steps.
+            // `view`/`object`/`surface`), absent for the default `3points` and
+            // every other tool; the chrome only names the option's own capture
+            // steps.
             slice_plane: if preview.kind == DrawToolKind::Slice {
                 session
                     .draw_slice_plane()

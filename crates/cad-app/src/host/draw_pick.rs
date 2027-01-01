@@ -128,6 +128,26 @@ impl HostController {
         let Some(reference) = self.capture_draw_reference(point)? else {
             return Ok(false);
         };
+        // SLICE `Object`/`Surface`: the pick must resolve to a usable planar
+        // object/face **before** the step is consumed, so a wrong object
+        // (a LINE, a curved face, a mesh key, ...) is refused by name at
+        // capture time and leaves the capture armed. The same resolver runs
+        // again in the host intent -> command boundary, so a picked entity
+        // erased between the pick and the confirm is refused there too.
+        if let Some(plane) = self
+            .session
+            .draw_slice_plane()
+            .filter(|plane| plane.takes_pick())
+        {
+            let drawing = self.drawing().ok_or_else(|| {
+                CadError::InvalidInput(
+                    "slice.pick_no_document: no document is open to resolve the picked \
+                     cutting-plane object"
+                        .into(),
+                )
+            })?;
+            crate::slice_plane_pick_frame(&drawing, self.document_id, plane, &reference)?;
+        }
         // DIMANGULAR's first prompt is "select arc, circle, line, or <specify
         // vertex>": an arc/circle pick derives the angular points instead of
         // becoming a line ref. A line (or any other entity) keeps the existing

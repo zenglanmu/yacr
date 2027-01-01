@@ -706,6 +706,18 @@ pub enum DrawIntent {
         plane: SlicePlane,
         points: Vec<Point3>,
     },
+    /// `SLICE` with a picked cutting plane (`Object` or `Surface`): the option
+    /// and the one resolved entity/face reference, exactly as picked. The host
+    /// re-resolves the picked geometry against the current document into
+    /// `(origin, normal)` and canonicalises it into the same three plane points
+    /// the other options travel as, so the command layer never sees a second
+    /// split path. `Object` refuses a non-planar/collinear/unsupported object
+    /// and `Surface` a non-planar/unisolated face (`slice.object_*` /
+    /// `slice.surface_*`).
+    SlicePick {
+        plane: SlicePlane,
+        pick: SelectionRef,
+    },
     /// `FOLLOWME`: sweep the selected closed profile along the selected open
     /// path into a new mesh body.
     ///

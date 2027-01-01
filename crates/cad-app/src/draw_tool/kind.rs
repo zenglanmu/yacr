@@ -20,4 +20,4 @@ mod label;
 mod point_arity;
 mod slice_plane;
 pub use point_arity::{CaptureStep, PointArity};
-pub use slice_plane::{slice_plane_points, SlicePlane};
+pub use slice_plane::{slice_plane_pick_points, slice_plane_points, SlicePlane};

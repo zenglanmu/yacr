@@ -35,7 +35,9 @@ mod window;
 
 use self::capture::AngularForm;
 pub use self::intent::{AlignPairSet, AngularPicks, DrawIntent};
-pub use self::kind::{slice_plane_points, CaptureStep, DrawToolKind, PointArity, SlicePlane};
+pub use self::kind::{
+    slice_plane_pick_points, slice_plane_points, CaptureStep, DrawToolKind, PointArity, SlicePlane,
+};
 pub use self::preview::DrawPreview;
 include!("draw_tool.rs");
 mod geometry;

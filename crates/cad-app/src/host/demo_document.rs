@@ -188,9 +188,10 @@ impl HostController {
     }
 
     /// Choose one `SLICE` cutting-plane option on the active capture
-    /// (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`; `Object`/`Surface` refuse by
-    /// name). Capture-state only: no document write, no transaction. The named
-    /// refusals are the capture's own (`slice.option`, `slice.option_unsupported`).
+    /// (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`/`Object`/`Surface`).
+    /// Capture-state only: no document write, no transaction. The named
+    /// refusals are the capture's own (`slice.option` when the capture is not
+    /// SLICE or has already taken a point/pick).
     pub fn apply_slice_plane_option(&mut self, plane: crate::SlicePlane) -> CadResult<()> {
         self.session.apply_slice_plane_option(plane)
     }

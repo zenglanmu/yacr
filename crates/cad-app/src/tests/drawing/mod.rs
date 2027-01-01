@@ -681,7 +681,9 @@ mod section_props;
 mod section_props_hatch_spline;
 // `INTERFERENCECHECK`: read-only AABB screening plus exact B-Rep intersection volume.
 mod interfere_slice;
+// SLICE Object/Surface cutting planes (Round 61).
 mod interference;
+mod slice_object_surface;
 // `INTERFERENCECHECK` multi-body contracts: pairwise screening, exact pair budget.
 mod interference_multi;
 // `INTERFERENCECHECK [IGNOREHIDDEN]`: hidden layer / session-hidden filtering.

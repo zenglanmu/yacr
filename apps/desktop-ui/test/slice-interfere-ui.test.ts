@@ -169,6 +169,18 @@ test('SLICE plane options name their own capture steps by reusing the existing p
   assert.equal(zaxis(0), 'tool.prompt.slice.first_point');
   assert.equal(zaxis(1), 'tool.prompt.slice.second_point');
   assert.equal(zaxis(2), 'tool.prompt.slice.ready');
+  // Object/Surface take one picked planar object/face: the pick copy names the
+  // selection, and after the pick (its click point counts as 1) the ready copy
+  // applies.
+  for (const [plane, key] of [
+    ['object', 'tool.prompt.slice.pick_object'],
+    ['surface', 'tool.prompt.slice.pick_surface'],
+  ] as const) {
+    const base = { key: 'draw.slice', slicePlane: plane };
+    assert.equal(at({ ...base, points: 0, ready: false }, { count: 1 }), key, plane);
+    assert.equal(at({ ...base, points: 1, ready: true }, { count: 1 }), 'tool.prompt.slice.ready', plane);
+    assert.equal(at({ ...base, points: 0, ready: false }, { count: 0 }), 'tool.prompt.slice.select_solid', plane);
+  }
   // The default three-point capture (no `slicePlane` field) is unchanged.
   const dflt = (points: number) => at(
     { key: 'draw.slice', points, ready: points >= 3 },
@@ -189,8 +201,8 @@ test('SLICE plane options name their own capture steps by reusing the existing p
     at({ key: 'draw.slice', slicePlane: 'xy', points: 0, ready: false }, { count: 0 }),
     'tool.prompt.slice.select_solid',
   );
-  // No new i18n key was added for the option steps: the hint carries the option
-  // names, and the reused prompts stay the only step keys.
+  // The fixed three-point steps are unchanged; the point options reuse the
+  // existing prompts and Object/Surface name their own two pick keys.
   assert.deepEqual(TOOL_STEP_PROMPTS['draw.slice'], [
     'tool.prompt.slice.first_point',
     'tool.prompt.slice.second_point',
@@ -208,6 +220,8 @@ test('both catalogs carry the SLICE/INTERFERE copy without development wording',
     'tool.prompt.slice.second_point',
     'tool.prompt.slice.third_point',
     'tool.prompt.slice.ready',
+    'tool.prompt.slice.pick_object',
+    'tool.prompt.slice.pick_surface',
     'status.tool_parameter.interfere_create',
     'status.tool_parameter.interfere_create.hint',
   ];
@@ -238,6 +252,12 @@ test('both catalogs carry the SLICE/INTERFERE copy without development wording',
   assert.match(en['tool.prompt.slice.first_point'], /first point/i);
   assert.match(zh['tool.prompt.slice.first_point'], /第一个点/);
   assert.match(en['tool.prompt.slice.ready'], /Enter/);
+  assert.match(en['tool.prompt.slice.pick_object'], /planar 2D object/i);
+  assert.match(zh['tool.prompt.slice.pick_object'], /平面二维对象/);
+  assert.match(en['tool.prompt.slice.pick_surface'], /planar face/i);
+  assert.match(zh['tool.prompt.slice.pick_surface'], /平面面/);
+  assert.match(en['draw.kind.slice.hint'], /Object or Surface/);
+  assert.match(zh['draw.kind.slice.hint'], /Object 或 Surface/);
   assert.match(en['status.tool_parameter.interfere_create'], /interference solids/i);
   assert.match(zh['status.tool_parameter.interfere_create'], /干涉实体/);
   assert.match(en['status.tool_parameter.interfere_create.hint'], /default is off/i);

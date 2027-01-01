@@ -23,8 +23,8 @@ pub enum ToolInputRequest {
     /// Drop the most recent LINE vertex (the most recent segment).
     Undo,
     /// Choose a SLICE cutting-plane option on the active `draw.slice` capture
-    /// (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`; the recognised `Object`/
-    /// `Surface` options are refused by name). Capture state only.
+    /// (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`/`Object`/`Surface`). Capture
+    /// state only.
     SlicePlane(cad_app::SlicePlane),
     /// Apply a typed numeric value to the active capture and confirm it.
     ///
