@@ -118,6 +118,9 @@ impl Application {
             ExtendedCommandId::ExplodeAssembly => self.explode_assembly(session, command)?,
             // `THICKEN`: one planar sheet body offset into a closed solid.
             ExtendedCommandId::Thicken => self.thicken(session, command)?,
+            // `CONVTOMESH`: selected whole model-space bodies → one mesh row
+            // each (source rows replaced; one transaction / one undo step).
+            ExtendedCommandId::ConvertToMesh => self.convert_to_mesh(session, command)?,
             // `SWEEP`: a closed profile along one straight open path (exact solid).
             ExtendedCommandId::Sweep => self.sweep_selected_profile(session, command)?,
             // `LOFT`: two parallel closed profiles joined into an exact solid.

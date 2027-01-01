@@ -2843,7 +2843,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `COMPILE` | **部分实现（具名拒绝）**：`compile.unsupported: this build has no SHX shape/font compiler or loader` | 不写库/不升修订/不入历史 |
 | `CONVERTOLDLIGHTS` | **部分实现（具名拒绝）**：`convertoldlights.unsupported: this build has no legacy light/material conversion model` | 不写库/不升修订/不入历史 |
 | `CONVERTOLDMATERIALS` | **部分实现（具名拒绝）**：`convertoldmaterials.unsupported: this build has no legacy light/material conversion model` | 不写库/不升修订/不入历史 |
-| `CONVTOMESH` | **部分实现（具名拒绝）**：`convtomesh.unsupported: 3D solids, surfaces and meshes are not modeled` | 不写库/不升修订/不入历史 |
+| `CONVTOMESH` | **部分实现（真实有界转换，Round 62）**：选中模型空间整 3D 实体 → 新 `AcDbSubDMesh` 行（优先取存储显示三角网格；无显示缓存时由共享 tessellator 从精确 B-Rep 三角化，不完整三角化按名拒绝）；源实体行删除、layer/space/显示属性/draw_order 保留，一条事务/一步撤销；纯网格选择 `convtomesh.already_mesh` 空操作；`convtomesh.no_tessellation`/`wire_body`/`budget`（200000 三角/600000 顶点，零写入不截断）/`not_body`/`not_model_space`/`not_addressable`/`foreign_document`/`missing`/`selection_empty` 具名拒绝；Viewer 按 Work-only 拒绝 | 只写 `Mesh`，永不写精确 B-Rep；`face_sources` 不迁移；不抬 `.ymodel` minor；同步无进度通道（预算有界）；`CONVTONURBS`/`CONVTOSOLID` 仍具名拒绝 |
 | `CONVTONURBS` | **部分实现（具名拒绝）**：`convtonurbs.unsupported: 3D solids, surfaces and meshes are not modeled` | 不写库/不升修订/不入历史 |
 | `CONVTOSOLID` | **部分实现（具名拒绝）**：`convtosolid.unsupported: 3D solids, surfaces and meshes are not modeled` | 不写库/不升修订/不入历史 |
 | `CONVTOSURFACE` | **部分实现（具名拒绝）**：`convtosurface.unsupported: 3D solids, surfaces and meshes are not modeled` | 不写库/不升修订/不入历史 |

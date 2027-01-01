@@ -48,7 +48,6 @@ const KEYS = [
   'draw.kind.compareinfo.hint',
   'draw.kind.compile.hint',
   'draw.kind.convertoldlights.hint',
-  'draw.kind.convtomesh.hint',
   'draw.kind.convtonurbs.hint',
   'draw.kind.convtosolid.hint',
   'draw.kind.convtosurface.hint',

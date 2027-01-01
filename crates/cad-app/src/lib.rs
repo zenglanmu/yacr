@@ -417,6 +417,7 @@ pub use app_drawing_sheet::current_sheet_format;
 pub use ssx::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};
 
 mod app_arch;
+mod app_convtomesh;
 mod app_datum;
 mod app_design_table_import;
 mod app_draft_check;

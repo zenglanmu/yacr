@@ -298,6 +298,9 @@ pub(super) const ROWS: &[Row] = &[
     ("SLICE", CommandId::Extended(ExtendedCommandId::Slice)),
     ("INTERFERE", CommandId::Extended(ExtendedCommandId::Interfere)),
     ("THICKEN", CommandId::Extended(ExtendedCommandId::Thicken)),
+    // CONVTOMESH (Round 62): selected whole model-space 3D bodies become
+    // AcDbSubDMesh rows (source rows replaced; one transaction / one undo).
+    ("CONVTOMESH", CommandId::Extended(ExtendedCommandId::ConvertToMesh)),
     (
         "PRESSPULL",
         CommandId::Extended(ExtendedCommandId::PressPull),

@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (295 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (294 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
 //! (`CAMERA`, `XCLIP`, `XEDGES`, `GEOGRAPHICLOCATION` (bounded stored-record
 //! report/SET/RESET in [`crate::app_geographiclocation`]), `VIEWBASE`/
@@ -14,11 +14,12 @@
 //! chrome-local panel plus the `-PARAMETERS` command-line list/editor, see
 //! [`crate::app_drawing::param_command`]); `DATAEXTRACTION` to the typed
 //! `DATAEXTRACTION <path.csv>` export in `cad_ui_core::session::data_extraction`,
-//! leaving `-DATAEXTRACTION` here; and `MATBROWSEROPEN`/`MATEDITOROPEN` to real
+//! leaving `-DATAEXTRACTION` here; `MATBROWSEROPEN`/`MATEDITOROPEN` to real
 //! read-only report commands (the chrome opens the local Materials Browser/Editor,
 //! and the host answers the same document-material report as `MATERIALS`);
 //! `FLATSHOT` to the bounded selected-3D flattening command in
-//! [`crate::app_flatshot`].
+//! [`crate::app_flatshot`]; and `CONVTOMESH` (Round 62) to the bounded
+//! body-to-mesh conversion in [`crate::app_convtomesh`].
 //!
 //! Every name in this batch describes a feature with no model or API in this
 //! build: action macros, palettes, OLE/hyperlinks, LISP, 3D lights/materials/
@@ -40,7 +41,7 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (295 names: the numbered batches minus the
+        /// One named-refusal command (294 names: the numbered batches minus the
         /// names that graduated to real commands, including `GEOGRAPHICLOCATION`,
         /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `MATBROWSEROPEN` and
         /// `MATEDITOROPEN`).
@@ -112,7 +113,6 @@ refusal_names! {
     Compile => "COMPILE" => "compile.unsupported: this build has no SHX shape/font compiler or loader",
     Convertoldlights => "CONVERTOLDLIGHTS" => "convertoldlights.unsupported: this build has no legacy light/material conversion model",
     Convertoldmaterials => "CONVERTOLDMATERIALS" => "convertoldmaterials.unsupported: this build has no legacy material-library conversion model",
-    Convtomesh => "CONVTOMESH" => "convtomesh.unsupported: 3D solids, surfaces and meshes are not modeled",
     Convtonurbs => "CONVTONURBS" => "convtonurbs.unsupported: 3D solids, surfaces and meshes are not modeled",
     Convtosolid => "CONVTOSOLID" => "convtosolid.unsupported: 3D solids, surfaces and meshes are not modeled",
     Convtosurface => "CONVTOSURFACE" => "convtosurface.unsupported: 3D solids, surfaces and meshes are not modeled",

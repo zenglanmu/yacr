@@ -2,7 +2,8 @@
 // action-recorder names moved to `catalog-recorder.ts` when they graduated,
 // and GEOGRAPHICLOCATION moved to `catalog-view-file.ts` when it graduated to
 // the bounded stored-georeference report/SET/RESET command; FLATSHOT moved to
-// `catalog-extended.ts` when it graduated to the selected-3D flattening command.
+// `catalog-extended.ts` and CONVTOMESH moved to `catalog.ts` when they
+// graduated to their bounded selected-3D flattening / body-to-mesh commands.
 //
 // Split out of `catalog.ts` to keep every frontend file inside the
 // 1000-line code gate. Every row is display-only and resolves to a stable
@@ -54,7 +55,6 @@ export const REFUSAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.fr
   { id: 'COMPILE', labelKey: 'draw.kind.compile', icon: 'settings', group: 'modify' },
   { id: 'CONVERTOLDLIGHTS', labelKey: 'draw.kind.convertoldlights', icon: 'settings', group: 'modify' },
   { id: 'CONVERTOLDMATERIALS', labelKey: 'draw.kind.convertoldmaterials', icon: 'settings', group: 'modify' },
-  { id: 'CONVTOMESH', labelKey: 'draw.kind.convtomesh', icon: 'settings', group: 'modify' },
   { id: 'CONVTONURBS', labelKey: 'draw.kind.convtonurbs', icon: 'settings', group: 'modify' },
   { id: 'CONVTOSOLID', labelKey: 'draw.kind.convtosolid', icon: 'settings', group: 'modify' },
   { id: 'CONVTOSURFACE', labelKey: 'draw.kind.convtosurface', icon: 'settings', group: 'modify' },

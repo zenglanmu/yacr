@@ -113,7 +113,7 @@ fn xclip_is_an_argument_selector_of_the_real_extended_command() {
     assert!(RefusalId::ALL
         .iter()
         .all(|name| name.selector() != "GEOGRAPHICLOCATION"));
-    assert_eq!(RefusalId::ALL.len(), 295);
+    assert_eq!(RefusalId::ALL.len(), 294);
 }
 
 #[test]

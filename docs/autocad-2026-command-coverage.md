@@ -787,7 +787,7 @@
 | `CONVERTOLDMATERIALS` | 部分实现 | 具名拒绝（`convertoldmaterials.unsupported: this build has no legacy light/material conversion model`）。 |
 | `CONVERTPOLY` | 部分实现 | 只读报告（`convertpoly.single_representation`）：本构建只存一种 `LWPOLYLINE` 表示，无旧式多段线可转换。 |
 | `CONVERTPSTYLES` | 部分实现 | 具名拒绝（`convertpstyles.unsupported`）：打印样式转换未实现（无 CTB/STB 模型）。 |
-| `CONVTOMESH` | 部分实现 | 具名拒绝（`convtomesh.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
+| `CONVTOMESH` | 部分实现 | 有界转换（Round 62）：选中模型空间整 3D 实体（精确 `Body3d`，或已是 `Mesh` 则跳过）→ 每个新的 `AcDbSubDMesh` 行：优先取实体存储的显示三角网格，无显示缓存时由共享 tessellator 从精确 B-Rep 三角化；源实体行删除，layer/space/显示属性（颜色/线型/线宽/透明度）/draw_order 保留，一条事务/一步撤销/redo；`convtomesh.applied` 诊断（顶点/三角数/来源）。纯网格选择 `convtomesh.already_mesh` 空操作；无精确几何且无显示三角网格或三角化不完整 `convtomesh.no_tessellation`；线体 `convtomesh.wire_body`；超过 200000 三角/600000 顶点 `convtomesh.budget` 零写入不截断；选区中任一失败整命令零写入；空选区/非实体/块成员/子元素/纸面/foreign/missing 按名拒绝。结果为网格，永不写回精确 B-Rep；不新增 ARGUMENT 选择子；`CONVTONURBS`/`CONVTOSOLID` 仍具名拒绝。 |
 | `CONVTONURBS` | 部分实现 | 具名拒绝（`convtonurbs.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
 | `CONVTOSOLID` | 部分实现 | 具名拒绝（`convtosolid.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
 | `CONVTOSURFACE` | 部分实现 | 具名拒绝（`convtosurface.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
@@ -1706,7 +1706,7 @@
 | 199 | `CONVERTOLDMATERIALS` | 部分实现 | Converts older materials to use the current materials format. | 具名拒绝（`convertoldmaterials.unsupported: this build has no legacy light/material conversion model`）。 |
 | 200 | `CONVERTPOLY` | 部分实现 | Converts 2D polylines between the "legacy" heavy and optimized lightweight formats. | 只读报告（`convertpoly.single_representation`）：本构建只存一种 `LWPOLYLINE` 表示，无旧式多段线可转换。 |
 | 201 | `CONVERTPSTYLES` | 部分实现 | Converts the current drawing to either named or color-dependent plot styles. | 具名拒绝（`convertpstyles.unsupported`）：打印样式转换未实现（无 CTB/STB 模型）。 |
-| 202 | `CONVTOMESH` | 部分实现 | Converts 3D objects such as polygon meshes, surfaces, and solids to mesh objects. | 具名拒绝（`convtomesh.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
+| 202 | `CONVTOMESH` | 部分实现 | Converts 3D objects such as polygon meshes, surfaces, and solids to mesh objects. | 有界转换（Round 62）：选中模型空间整 3D 实体 → 新 `AcDbSubDMesh` 行（显示三角网格优先，空显示缓存由共享 tessellator 从精确 B-Rep 三角化）；删除源实体并保留 layer/space/显示属性/draw_order，一条事务/一步撤销；纯网格 `convtomesh.already_mesh` 空操作；无网格/不完整三角化 `convtomesh.no_tessellation`、线体 `convtomesh.wire_body`、超 200000 三角/600000 顶点 `convtomesh.budget`（零写入不截断）、非实体/块成员/子元素/纸面/foreign 按名拒绝零写入；结果永不写回精确 B-Rep；`CONVTONURBS`/`CONVTOSOLID` 仍具名拒绝。 |
 | 203 | `CONVTONURBS` | 部分实现 | Converts 3D solids and surfaces into NURBS surfaces. | 具名拒绝（`convtonurbs.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
 | 204 | `CONVTOSOLID` | 部分实现 | Converts eligible 3D objects to 3D solids. | 具名拒绝（`convtosolid.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
 | 205 | `CONVTOSURFACE` | 部分实现 | Converts objects to 3D surfaces. | 具名拒绝（`convtosurface.unsupported: 3D solids, surfaces and meshes are not modeled`）。 |
