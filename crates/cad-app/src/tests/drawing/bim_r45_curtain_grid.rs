@@ -618,8 +618,8 @@ fn curtaingrid_grid_positions_include_both_ends() {
         );
         let snapshot = calls.lock().unwrap();
         let (vertical, horizontal) = positions_from_calls(&snapshot[start..], 0.4);
-        assert_positions_close(&vertical, *expected_x, "vertical x");
-        assert_positions_close(&horizontal, *expected_z, "horizontal z");
+        assert_positions_close(&vertical, expected_x, "vertical x");
+        assert_positions_close(&horizontal, expected_z, "horizontal z");
     }
 }
 

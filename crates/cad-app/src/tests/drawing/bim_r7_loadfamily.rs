@@ -83,7 +83,7 @@ fn fixture_bytes() -> Vec<u8> {
 }
 
 fn definitions(app: &Application) -> &cad_db::BimDefinitions {
-    &app.workspace.documents[&DocumentId(1)]
+    app.workspace.documents[&DocumentId(1)]
         .drawing
         .bim_definitions()
 }

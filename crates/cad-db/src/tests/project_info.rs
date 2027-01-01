@@ -359,7 +359,7 @@ fn boundary_lengths_are_accepted_and_over_long_values_refused() {
 
 #[test]
 fn malformed_project_info_row_is_refused() {
-    let rows = vec![serde_json::json!({ "name": "Tower" })];
+    let rows = [serde_json::json!({ "name": "Tower" })];
     let mut bad_snapshot = snapshot(&empty_db());
     bad_snapshot.tables.set(TableKind::ProjectInfo, Vec::new());
     // An empty row array is the empty table and decodes as no table.

@@ -142,7 +142,7 @@ pub(crate) fn a_break_gap_splits_the_line_and_overlaps_are_refused() {
 
     let gap = gap_at_middle();
     let after = base.with_breaks(vec![gap.clone()]).expect("break applies");
-    assert_eq!(after.breaks(), &[gap.clone()]);
+    assert_eq!(after.breaks(), std::slice::from_ref(&gap));
     assert!(after.jog().is_none());
     assert_eq!(after.measurement(), base.measurement());
     assert_eq!(text_child(&after), base_text, "the text is unchanged");
@@ -365,7 +365,7 @@ pub(crate) fn break_sources_are_validated_bounded_and_survive_transforms() {
         vec![source.clone()],
     );
     assert!(!gap.is_static());
-    assert_eq!(gap.sources(), &[source.clone()]);
+    assert_eq!(gap.sources(), std::slice::from_ref(&source));
 
     // Duplicate sources, a zero id and over-cap lists are refused.
     let error = DimensionBreak::new(

@@ -6,6 +6,7 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+#[allow(clippy::module_inception)]
 mod convert;
 mod mtext_unmodelled;
 mod named_partial;

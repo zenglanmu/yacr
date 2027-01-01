@@ -327,11 +327,11 @@ impl SolidModeler for SlabProfileModeler {
                 distance,
             } => {
                 self.calls.lock().unwrap().push(SlabCall::Extrude {
-                    profile: (*profile).to_vec(),
+                    profile: profile.to_vec(),
                     direction: *direction,
                     distance: *distance,
                 });
-                let (lo, hi) = extruded_bounds(*profile, *direction, *distance);
+                let (lo, hi) = extruded_bounds(profile, *direction, *distance);
                 Ok(SolidResult {
                     stamp: request.stamp.clone(),
                     outcome: SolidOutcome::Success(SolidProduct::Body {

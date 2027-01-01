@@ -245,7 +245,7 @@ fn view_filter_parser_handles_actions_names_with_spaces_and_bare_list() {
         reason.starts_with("viewfilter.category"),
         "long category: {reason}"
     );
-    let control_name = format!("ADD Wall\u{0007} wall");
+    let control_name = "ADD Wall\u{0007} wall".to_string();
     let text = format!("VIEWFILTER {control_name}");
     let reason = refusal(
         parse_view_filter_argument(&control_name, &text),
@@ -255,7 +255,7 @@ fn view_filter_parser_handles_actions_names_with_spaces_and_bare_list() {
         reason.starts_with("viewfilter.name"),
         "control name: {reason}"
     );
-    let control_category = format!("ADD Walls wall\u{0007}");
+    let control_category = "ADD Walls wall\u{0007}".to_string();
     let text = format!("VIEWFILTER {control_category}");
     let reason = refusal(
         parse_view_filter_argument(&control_category, &text),

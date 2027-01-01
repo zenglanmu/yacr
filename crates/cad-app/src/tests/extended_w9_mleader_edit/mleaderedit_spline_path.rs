@@ -393,7 +393,7 @@ pub(crate) fn mleaderalign_moves_the_annotation_and_keeps_a_spline_path() {
     );
     assert_eq!(second.text().location, p3(10.0, 0.0, 0.0));
     let (degree, control_points) =
-        displayed_spline(&second).expect("the moved leader still displays a spline");
+        displayed_spline(second).expect("the moved leader still displays a spline");
     assert_eq!(degree, 3);
     assert_eq!(control_points, moved.points);
 }

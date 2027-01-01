@@ -4,6 +4,7 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+#[allow(clippy::module_inception)]
 mod brep_tessellator;
 mod tessellate_brep;
 pub(crate) use brep_tessellator::{

@@ -284,7 +284,7 @@ fn viewproj_undo_removes_only_the_projected_view() {
     let base_before = drawing(&app).layout(layout).unwrap().viewports.clone();
     clear_selection(&mut session);
     run_viewproj(&mut app, &mut session, "RIGHT", 1.0, false).expect("VIEWPROJ RIGHT");
-    let proj_layer = layer_id(&app, "VIEW_PROJ_2");
+    let _proj_layer = layer_id(&app, "VIEW_PROJ_2");
     run(
         &mut app,
         &mut session,

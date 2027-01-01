@@ -45,10 +45,12 @@ def main() -> int:
         mismatches,
     )
 
-    host_read = read("crates/cad-ui-core/src/session/host_read.rs")
+    # The file-size split moved the capture adapter out of `host_read.rs` into
+    # the host-read family module; keep pointing at the real definition.
+    host_read = read("crates/cad-ui-core/src/session/host_read_bim.rs")
     require(
         "pub fn capture_full(" in host_read,
-        "session/host_read.rs: capture_full adapter is missing",
+        "session/host_read_bim.rs: capture_full adapter is missing",
         mismatches,
     )
 
@@ -61,6 +63,16 @@ def main() -> int:
         require(token in linux_host, f"app-linux host_read.rs: {token} is missing", mismatches)
 
     gtk_capture = read("apps/app-linux/src/gtk_bridge/capture.rs")
+    # The snapshot/composite half lives in `paint_wait.rs`, which capture.rs
+    # pulls in with `include!` at compile time; check both the include edge and
+    # the combined source so neither half can drift.
+    gtk_paint_wait = read("apps/app-linux/src/gtk_bridge/paint_wait.rs")
+    require(
+        'include!("paint_wait.rs")' in gtk_capture,
+        "gtk_bridge/capture.rs: include!(\"paint_wait.rs\") is missing",
+        mismatches,
+    )
+    gtk_capture += gtk_paint_wait
     for token in (
         "WebViewExt",
         "SnapshotRegion::Visible",
@@ -68,7 +80,7 @@ def main() -> int:
         "composite_over",
         "full_capture_ui_png",
     ):
-        require(token in gtk_capture, f"gtk_bridge/capture.rs: {token} is missing", mismatches)
+        require(token in gtk_capture, f"gtk_bridge/capture.rs+paint_wait.rs: {token} is missing", mismatches)
 
     driver = read("apps/app-linux/src/evidence/full_capture.rs")
     for token in ("YACR_PROBE_CAPTURE_FULL", "YACR_PROBE_CAPTURE_FULL_AT", "complete_capture_png"):

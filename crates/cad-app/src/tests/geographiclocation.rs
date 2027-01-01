@@ -490,6 +490,6 @@ fn a_command_for_an_unopened_document_is_refused_without_writing() {
         assert!(text.contains("document not open"), "{text}");
     }
     // Nothing was created for the foreign id, and the open document is unchanged.
-    assert!(app.workspace.documents.get(&DocumentId(99)).is_none());
+    assert!(!app.workspace.documents.contains_key(&DocumentId(99)));
     assert!(drawing(&app).georeference().is_none());
 }

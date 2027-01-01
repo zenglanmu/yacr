@@ -207,7 +207,7 @@ fn viewdetail_and_viewsection_accept_a_projected_parent() {
 fn viewdetail_and_viewsection_refuse_bad_parents_and_inputs_by_name() {
     let (mut app, mut session) = sheet_app(two_horizontal_lines());
     make_sheet(&mut app, &mut session);
-    let layers_before = drawing(&app).layers().count();
+    let _layers_before = drawing(&app).layers().count();
 
     // No recorded view at all.
     let before = revision(&app);

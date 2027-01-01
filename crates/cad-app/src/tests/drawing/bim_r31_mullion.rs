@@ -323,7 +323,7 @@ fn mullion_creates_one_exact_solid_with_bim_and_one_undo() {
         );
         // Counter-clockwise about +Z: first edge along +X, then +Y.
         let first = match &call.profile[0] {
-            BrepCurve::Line { start, end } => (*end).x - start.x,
+            BrepCurve::Line { start, end } => end.x - start.x,
             other => panic!("straight edge expected, got {other:?}"),
         };
         assert!(first > 0.0, "the first footprint edge runs along +X");

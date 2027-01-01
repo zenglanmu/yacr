@@ -45,6 +45,7 @@ fn refusal(result: Result<CommandPayload, String>, context: &str) -> String {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn curtaingrid_full(
     x: f64,
     y: f64,
@@ -75,6 +76,7 @@ fn curtaingrid_full(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn curtaingrid(
     x: f64,
     y: f64,

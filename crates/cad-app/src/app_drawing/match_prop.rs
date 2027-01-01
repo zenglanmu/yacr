@@ -94,6 +94,7 @@ use cad_db::{
     sanitize_linetype_scale, DbEntity, DrawingDatabase, EntityLineType, EntityRenderAttributes,
 };
 
+#[allow(clippy::module_inception)]
 mod match_prop;
 mod special_report;
 pub(crate) use match_prop::{

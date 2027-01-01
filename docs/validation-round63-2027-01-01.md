@@ -59,3 +59,10 @@
 - **ATTEXT 模板**：指令只作用 CDF；SDF/DXF 接受但忽略；严格于官方读法（指令字符须独占行、重复/quote=delim 拒绝）；单 Unicode 标量（官方 ASCII）为本仓扩展；无按字段覆盖/注释行/多字符分隔符；`-ATTEXT` 仍拒绝。
 - **模型文档视图 UI**：VIEW* 命令归属为**共享基座**（catalog/ribbon/面板在 mechanical UI；插件 ownership 镜像未改）；`VIEWBASE` 需选择 1、其余 4 个 document-scoped；Help/panel 仅纯模型/源码契约；无真实宿主点击/截图。
 - **XLINE/RAY**：真无限几何仍不存储/不渲染；显示/拾取/捕捉/测量/TRIM 仍有限裁剪段；TRIM/EXTEND/夹点等只改有限段不走 `transform_entity` 的编辑不回写构造记录（导出以构造记录为准）；无记录的复制路径（剪贴板/ARRAYPATH/装配阵列/site split 等）导出回退有限 LINE + named 诊断；DWG 导出仍实验性；`.ymodel` minor 132（旧档 131 带 construct 拒绝、无键旧档可开）。
+
+## CI 收尾修复（GitHub Actions run 53098925773，命中的是 `core-quality`）
+
+- 逐文件拆分（192db8438）和后续测试改动遗留的 clippy `-D warnings` 失败全部修掉：14 处同名嵌套模块声明加 `#[allow(clippy::module_inception)]`（先例：`cad-domain/src/ymodel/payload/mod.rs`），测试里的 `&[x.clone()]`→`std::slice::from_ref`、`vec![…单元素]`→数组、`.err().expect()`→`.expect_err()`、无用变量/多余借用/闭包/`format!`/直 bool 断言/单元素循环等；不改测试语义。
+- `scripts/test-capture-full.py` 静态契约跟随拆分后的真实位置（`session/host_read_bim.rs`、`gtk_bridge/capture.rs` + 其 `include!("paint_wait.rs")`），拆分前路径不再被检查。
+- 本地实际执行：`cargo fmt --all -- --check` 通过；`cargo clippy --workspace --exclude app-android --exclude app-web --all-targets --locked -- -D warnings` 通过；`cargo check --workspace --all-targets --locked` 通过；core-quality 其余静态门禁（architecture/caps/fixture/file-size/file-naming/command-docs/conformance/capture-full/workflows+packaging）与 `node --test scripts/test-web-pixels.mjs` 全部通过。
+- NOT RUN：wasm、Android/iOS、Windows/macOS 目标；全量 `cargo test --workspace`（本轮未改运行语义）。Windows/Linux 发行包由 CI 的 `windows-release`/`linux-release`（`workflow_dispatch`）构建后下载。

@@ -737,41 +737,31 @@ fn family_type_edit_argument_grammar_quotes_escapes_and_whitespace() {
 
 #[test]
 fn family_type_edit_argument_rejects_missing_extra_unclosed_and_control_input() {
-    let error = parse_family_type_edit_argument("")
-        .err()
-        .expect("empty argument is refused");
+    let error = parse_family_type_edit_argument("").expect_err("empty argument is refused");
     assert_eq!(error, FamilyTypeEditArgumentError::Empty);
-    let error = parse_family_type_edit_argument("   ")
-        .err()
-        .expect("blank argument is refused");
+    let error = parse_family_type_edit_argument("   ").expect_err("blank argument is refused");
     assert_eq!(error, FamilyTypeEditArgumentError::Empty);
 
     for bad in ["FamilyA TypeA Width", "FamilyA TypeA", "FamilyA"] {
-        let error = parse_family_type_edit_argument(bad)
-            .err()
-            .expect("too few fields");
+        let error = parse_family_type_edit_argument(bad).expect_err("too few fields");
         assert_eq!(
             error,
             FamilyTypeEditArgumentError::FieldCount(bad.split_whitespace().count())
         );
     }
 
-    let error = parse_family_type_edit_argument("FamilyA TypeA Width 1 extra")
-        .err()
-        .expect("extra field");
+    let error =
+        parse_family_type_edit_argument("FamilyA TypeA Width 1 extra").expect_err("extra field");
     assert_eq!(error, FamilyTypeEditArgumentError::FieldCount(5));
     let error = parse_family_type_edit_argument("Family A TypeA Width 1")
-        .err()
-        .expect("unquoted whitespace splits fields");
+        .expect_err("unquoted whitespace splits fields");
     assert_eq!(error, FamilyTypeEditArgumentError::FieldCount(5));
 
     let error = parse_family_type_edit_argument(r#""Family A" "Type A" "Width" "12.5"#)
-        .err()
-        .expect("unclosed quote");
+        .expect_err("unclosed quote");
     assert_eq!(error, FamilyTypeEditArgumentError::UnclosedQuote);
     let error = parse_family_type_edit_argument(r#""Family A"x "Type A" "Width" "12.5""#)
-        .err()
-        .expect("characters after closing quote");
+        .expect_err("characters after closing quote");
     assert_eq!(error, FamilyTypeEditArgumentError::TrailingCharacters);
 
     for bad in [
@@ -779,9 +769,7 @@ fn family_type_edit_argument_rejects_missing_extra_unclosed_and_control_input() 
         "FamilyA TypeA Width \"1\n2\"",
         "FamilyA\tTypeA Width 1",
     ] {
-        let error = parse_family_type_edit_argument(bad)
-            .err()
-            .expect("raw control character");
+        let error = parse_family_type_edit_argument(bad).expect_err("raw control character");
         assert_eq!(
             error,
             FamilyTypeEditArgumentError::ControlCharacter,

@@ -537,12 +537,7 @@ fn connection_refuses_non_members_and_bad_member_identity_or_exact_body() {
         |app, id| patch_element(app, id, |element| element.category = Some("column".into())),
         "connection.not_member",
     );
-    assert_member_refusal(
-        command,
-        payload(),
-        |app, id| strip_bim(app, id),
-        "connection.not_member",
-    );
+    assert_member_refusal(command, payload(), strip_bim, "connection.not_member");
     assert_member_refusal(
         command,
         payload(),
@@ -578,7 +573,7 @@ fn connection_refuses_non_members_and_bad_member_identity_or_exact_body() {
     assert_member_refusal(
         command,
         payload(),
-        |app, id| set_body_without_exact(app, id),
+        set_body_without_exact,
         "connection.geometry",
     );
 }
@@ -667,7 +662,7 @@ fn structural_connection_refuses_payload_type_name_selection_and_members() {
     assert_member_refusal(
         command,
         valid(),
-        |app, id| set_body_without_exact(app, id),
+        set_body_without_exact,
         "structuralconnection.geometry",
     );
 
@@ -851,10 +846,7 @@ fn modify_connection_refuses_bad_selection_category_identity_geometry_and_payloa
         },
         "modifyconnection.identity",
     );
-    assert_modify_refusal(
-        |app, id| set_body_without_exact(app, id),
-        "modifyconnection.geometry",
-    );
+    assert_modify_refusal(set_body_without_exact, "modifyconnection.geometry");
 }
 
 #[test]

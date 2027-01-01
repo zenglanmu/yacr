@@ -99,6 +99,7 @@ use cad_domain::SpaceId;
 use cad_geometry::bulge_arc_geometry;
 
 mod clip_arc_chords;
+#[allow(clippy::module_inception)]
 mod clip_edit;
 mod clip_refusal;
 pub(crate) use clip_arc_chords::CLIP_ARC_CHORDS;

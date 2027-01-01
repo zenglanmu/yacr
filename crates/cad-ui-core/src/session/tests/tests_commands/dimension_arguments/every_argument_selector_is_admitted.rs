@@ -58,9 +58,8 @@ pub(crate) fn the_writing_dimension_edits_require_work_mode() {
     ] {
         assert!(id.requires_work_mode(), "{id:?} writes the drawing");
     }
-    for id in [CommandId::DimStyle] {
-        assert!(!id.requires_work_mode(), "{id:?} cannot write");
-    }
+    let id = CommandId::DimStyle;
+    assert!(!id.requires_work_mode(), "{id:?} cannot write");
 }
 #[test]
 pub(crate) fn dimstyle_grammar_covers_the_reports_and_every_write_form() {

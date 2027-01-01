@@ -60,14 +60,8 @@ fn the_round_three_selectors_are_canonical_and_argument_forms_are_split() {
         normalize_command("SYSTEMBROWSER"),
         Some(CommandId::SystemBrowser)
     );
-    assert_eq!(
-        crate::session::commands::ARGUMENT_SELECTORS.contains(&"CHECKSYSTEMS"),
-        false
-    );
-    assert_eq!(
-        crate::session::commands::ARGUMENT_SELECTORS.contains(&"SYSTEMBROWSER"),
-        false
-    );
+    assert!(!crate::session::commands::ARGUMENT_SELECTORS.contains(&"CHECKSYSTEMS"));
+    assert!(!crate::session::commands::ARGUMENT_SELECTORS.contains(&"SYSTEMBROWSER"));
     assert_eq!(
         typed_command_argument("PLATE 0 0 4 2 0.25 Plate A"),
         Some(("PLATE", "0 0 4 2 0.25 Plate A"))

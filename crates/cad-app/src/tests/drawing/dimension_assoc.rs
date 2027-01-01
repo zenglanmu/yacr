@@ -328,7 +328,7 @@ fn stretching_an_enclosed_circle_rebuilds_the_radius_dimension_and_erase_loses_t
     )
     .expect("DIMRADIUS");
     let dim_id = out.objects[0].0;
-    let before = dimension(&app, out.objects[0]);
+    let _before = dimension(&app, out.objects[0]);
 
     // The crossing window hits the circle's curve and encloses its centre:
     // STRETCH moves the circle as a whole. The window also crosses the

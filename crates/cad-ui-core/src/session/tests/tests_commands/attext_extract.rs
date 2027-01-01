@@ -325,7 +325,7 @@ fn attext_writers_pin_cdf_and_sdf_bytes_and_refusals() {
         AttributeExtractFormat::Dxf,
     ] {
         let error =
-            write_attribute_extraction(format, &wide, &[newline.clone()]).expect_err("line break");
+            write_attribute_extraction(format, &wide, std::slice::from_ref(&newline)).expect_err("line break");
         assert!(error.contains("attext.value"), "{error}");
     }
 }
@@ -342,7 +342,7 @@ fn attext_cdf_template_directives_override_quote_and_delimiter() {
     let plain =
         parse_attribute_extract_template("ROOM C005000\nFLOOR N004001\n", "t").expect("plain");
     assert_eq!(
-        write_attribute_extraction(AttributeExtractFormat::Cdf, &plain, &[insert.clone()]).unwrap(),
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &plain, std::slice::from_ref(&insert)).unwrap(),
         "'A,1', 2.5\r\n"
     );
     // C:DELIM ; -> fields separated by `;` with no extra space; quote stays `'`.
@@ -352,7 +352,7 @@ fn attext_cdf_template_directives_override_quote_and_delimiter() {
     assert_eq!(semicolon.quote, '\'');
     assert_eq!(semicolon.delim, Some(';'));
     assert_eq!(
-        write_attribute_extraction(AttributeExtractFormat::Cdf, &semicolon, &[insert.clone()])
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &semicolon, std::slice::from_ref(&insert))
             .unwrap(),
         "'A,1';2.5\r\n"
     );
@@ -360,7 +360,7 @@ fn attext_cdf_template_directives_override_quote_and_delimiter() {
     let comma = parse_attribute_extract_template("C:DELIM ,\nROOM C005000\nFLOOR N004001\n", "t")
         .expect("explicit comma delimiter");
     assert_eq!(
-        write_attribute_extraction(AttributeExtractFormat::Cdf, &comma, &[insert.clone()]).unwrap(),
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &comma, std::slice::from_ref(&insert)).unwrap(),
         "'A,1',2.5\r\n"
     );
     // C:QUOTE " -> character fields wrapped in double quotes; the single quote
@@ -411,7 +411,7 @@ fn attext_cdf_template_directives_override_quote_and_delimiter() {
     // refused (the delimiter must not be a character in a numeric field).
     let dot = parse_attribute_extract_template("C:DELIM .\nROOM C005000\nFLOOR N004001\n", "t")
         .expect("dot delimiter template");
-    let error = write_attribute_extraction(AttributeExtractFormat::Cdf, &dot, &[insert.clone()])
+    let error = write_attribute_extraction(AttributeExtractFormat::Cdf, &dot, std::slice::from_ref(&insert))
         .expect_err("delimiter in numeric field");
     assert!(error.contains("attext.value"), "{error}");
     assert!(error.contains("numeric field"), "{error}");
@@ -458,9 +458,9 @@ fn attext_sdf_and_dxf_templates_ignore_cdf_delimiter_directives() {
     );
     // SDF has fixed-width fields: the directives change nothing.
     let sdf_plain =
-        write_attribute_extraction(AttributeExtractFormat::Sdf, &plain, &[insert.clone()]).unwrap();
+        write_attribute_extraction(AttributeExtractFormat::Sdf, &plain, std::slice::from_ref(&insert)).unwrap();
     let sdf_directed =
-        write_attribute_extraction(AttributeExtractFormat::Sdf, &directed, &[insert.clone()])
+        write_attribute_extraction(AttributeExtractFormat::Sdf, &directed, std::slice::from_ref(&insert))
             .unwrap();
     assert_eq!(sdf_directed, sdf_plain);
     assert_eq!(
@@ -469,7 +469,7 @@ fn attext_sdf_and_dxf_templates_ignore_cdf_delimiter_directives() {
     );
     // DXF writes group pairs: no quote character, no field delimiter.
     let dxf_plain =
-        write_attribute_extraction(AttributeExtractFormat::Dxf, &plain, &[insert.clone()]).unwrap();
+        write_attribute_extraction(AttributeExtractFormat::Dxf, &plain, std::slice::from_ref(&insert)).unwrap();
     let dxf_directed =
         write_attribute_extraction(AttributeExtractFormat::Dxf, &directed, &[insert]).unwrap();
     assert_eq!(dxf_directed, dxf_plain);
@@ -479,11 +479,11 @@ fn attext_sdf_and_dxf_templates_ignore_cdf_delimiter_directives() {
     let dot = parse_attribute_extract_template("C:DELIM .\nROOM C005000\nFLOOR N004001\n", "t")
         .expect("dot delimiter");
     let value = attext_insert("TITLE", 1, &[("ROOM", "A.1"), ("FLOOR", "2.5")]);
-    let error = write_attribute_extraction(AttributeExtractFormat::Cdf, &dot, &[value.clone()])
+    let error = write_attribute_extraction(AttributeExtractFormat::Cdf, &dot, std::slice::from_ref(&value))
         .expect_err("CDF refuses the delimiter in the numeric field");
     assert!(error.contains("attext.value"), "{error}");
     assert!(
-        write_attribute_extraction(AttributeExtractFormat::Sdf, &dot, &[value.clone()]).is_ok()
+        write_attribute_extraction(AttributeExtractFormat::Sdf, &dot, std::slice::from_ref(&value)).is_ok()
     );
     assert!(write_attribute_extraction(AttributeExtractFormat::Dxf, &dot, &[value]).is_ok());
 }

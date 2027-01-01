@@ -839,41 +839,32 @@ fn settype_argument_grammar_matches_the_quoting_and_escape_rules() {
     assert_eq!(parsed.type_name, "");
 
     assert_eq!(
-        parse_set_type_argument("").err().expect("empty argument"),
+        parse_set_type_argument("").expect_err("empty argument"),
         SetTypeArgumentError::Empty
     );
     assert_eq!(
-        parse_set_type_argument("   ")
-            .err()
-            .expect("blank argument"),
+        parse_set_type_argument("   ").expect_err("blank argument"),
         SetTypeArgumentError::Empty
     );
     assert_eq!(
-        parse_set_type_argument("FamilyA").err().expect("one field"),
+        parse_set_type_argument("FamilyA").expect_err("one field"),
         SetTypeArgumentError::FieldCount(1)
     );
     assert_eq!(
-        parse_set_type_argument("FamilyA TypeA extra")
-            .err()
-            .expect("three fields"),
+        parse_set_type_argument("FamilyA TypeA extra").expect_err("three fields"),
         SetTypeArgumentError::FieldCount(3)
     );
     assert_eq!(
-        parse_set_type_argument("Family A TypeA")
-            .err()
-            .expect("unquoted whitespace splits fields"),
+        parse_set_type_argument("Family A TypeA").expect_err("unquoted whitespace splits fields"),
         SetTypeArgumentError::FieldCount(3)
     );
     assert_eq!(
-        parse_set_type_argument("\"Family A\" \"Type A")
-            .err()
-            .expect("unclosed quote"),
+        parse_set_type_argument("\"Family A\" \"Type A").expect_err("unclosed quote"),
         SetTypeArgumentError::UnclosedQuote
     );
     assert_eq!(
         parse_set_type_argument("\"Family A\"x \"Type A\"")
-            .err()
-            .expect("characters after closing quote"),
+            .expect_err("characters after closing quote"),
         SetTypeArgumentError::TrailingCharacters
     );
     for bad in [
@@ -882,9 +873,7 @@ fn settype_argument_grammar_matches_the_quoting_and_escape_rules() {
         "FamilyA\tTypeA",
     ] {
         assert_eq!(
-            parse_set_type_argument(bad)
-                .err()
-                .expect("control character"),
+            parse_set_type_argument(bad).expect_err("control character"),
             SetTypeArgumentError::ControlCharacter,
             "{bad:?}"
         );

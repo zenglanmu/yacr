@@ -407,7 +407,7 @@ fn splinedit_move_updates_one_control_point_with_one_transaction_undo_and_redo()
 fn splinedit_add_without_coordinates_inserts_a_control_point_and_keeps_the_curve_exact() {
     let (mut app, mut session) = app_with_spline_fixture();
     select_one(&mut session, 50);
-    let (degree, old_knots, old_points, old_weights, old_closed) = spline_of(&app, 50);
+    let (degree, old_knots, old_points, old_weights, _old_closed) = spline_of(&app, 50);
     let old_curve = NurbsCurve::new(
         degree as usize,
         old_points.clone(),
