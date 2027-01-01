@@ -556,6 +556,16 @@ pub(crate) const FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION: u32 = 129;
 /// unknown key instead of dropping the references, so the read gate refuses a
 /// lower-minor archive carrying one.
 pub(crate) const FORMAT_MINOR_FIELD_OBJECT_REFS: u32 = 130;
+/// Associative `DIMBREAK` gap sources (`sources` on a `cad:Dimension` `breaks`
+/// row, minor 131): each gap may record the crossing entity ids (and crossing
+/// geometry kinds) it was computed from, so the shared write path recomputes
+/// the gap when a crossing source is moved/edited/erased. The writer emits
+/// `sources` only for an associative gap, so a static gap row and every
+/// earlier archive keep their exact shape and lower minor. A pre-131 reader
+/// refuses the unknown row key instead of silently dropping the source link
+/// and freezing the gap, so the read gate refuses a lower-minor archive
+/// carrying it.
+pub(crate) const FORMAT_MINOR_DIMENSION_BREAK_SOURCES: u32 = 131;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -666,6 +676,7 @@ const _: () =
     assert!(FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION == FORMAT_MINOR_DRAWING_VIEW_RECORDS + 1);
 const _: () =
     assert!(FORMAT_MINOR_FIELD_OBJECT_REFS == FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION + 1);
+const _: () = assert!(FORMAT_MINOR_DIMENSION_BREAK_SOURCES == FORMAT_MINOR_FIELD_OBJECT_REFS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -711,6 +722,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Associative DIMBREAK gap sources (`sources` on a `cad:Dimension`
+    // `breaks` row) are the newest tier (131): a pre-131 reader refuses the
+    // unknown row key, so any document whose gaps record crossing sources is
+    // stamped here. A static gap omits the key and keeps its lower minor.
+    if snapshot.has_dimension_break_sources() {
+        return FORMAT_MINOR_DIMENSION_BREAK_SOURCES;
+    }
     // Resolved field object references (`object_refs` on a
     // `tables/fields.json` field object) are the newest tier (130): a pre-130
     // reader refuses the unknown key, so any document carrying a resolved

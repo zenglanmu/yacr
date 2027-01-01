@@ -234,7 +234,8 @@ pub(super) fn emit_dimension(
             message: format!(
                 "{count} DIMBREAK gap record(s) dropped: no dimension-break record is written, \
                  so a re-import has no breaks; the generated content block still contains the \
-                 split display lines"
+                 split display lines; the gap source links are not written either (no \
+                 ACAD_DIMASSOC)"
             ),
         });
         format!("{count} DIMBREAK gap record(s) dropped: no dimension-break record is written")

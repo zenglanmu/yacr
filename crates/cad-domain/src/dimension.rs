@@ -33,14 +33,20 @@ mod persist;
 // ---------------------------------------------------------------------------
 
 mod dimension_assoc;
+mod dimension_break_geometry;
 mod dimension_decorations;
 mod dimension_geometry;
 mod dimension_kind;
 mod transform_child;
 pub use dimension_assoc::{DimensionAssocAnchor, DimensionAssociativity};
+pub use dimension_break_geometry::{
+    break_gaps_for_crossings, breaks_overlap, compare_breaks, merge_breaks,
+    rebuild_dimension_breaks, BreakRebuild,
+};
 pub(crate) use dimension_decorations::{decorate_children, validate_line_decorations};
 pub use dimension_decorations::{
-    DimensionBreak, DimensionBreakTarget, DimensionJog, DIMBREAK_GAP_WIDTH,
+    DimensionBreak, DimensionBreakSource, DimensionBreakSourceKind, DimensionBreakTarget,
+    DimensionJog, DIMBREAK_GAP_WIDTH, MAX_DIMENSION_BREAK_SOURCES,
 };
 pub use dimension_geometry::DimensionGeometry;
 pub(crate) use dimension_geometry::{mapped_normal, place_text, rotation_delta};

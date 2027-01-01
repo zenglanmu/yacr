@@ -20,9 +20,15 @@
 //!   ([`DIMBREAK_GAP_WIDTH`]) centred on the crossing point; the endpoints are
 //!   stored in world coordinates.
 //!
-//! The records are static: moving a crossing object does not recompute the
-//! gaps (DIMBREAK is re-run to refresh them). A MOVE/ROTATE/SCALE of the
-//! dimension itself transforms them with the geometry.
+//! Each gap may name the crossing entities it was computed from
+//! ([`DimensionBreakSource`]): a gap with a non-empty source list is
+//! **associative** and is recomputed by the shared drawing write path when
+//! any of those source entities moves/edits (or is erased). A gap with an
+//! empty source list is a **static** gap (every pre-R62 record and a
+//! hand-authored one): moving a crossing object never touches it. A
+//! MOVE/ROTATE/SCALE of the dimension itself transforms the stored gaps with
+//! the geometry, and the shared write path then re-derives the associative
+//! gaps from the post-transform dimension and sources.
 //!
 //! A picture-display dimension (an imported anonymous content block) has no
 //! synthesized dimension line to decorate, so attaching a decoration to it is
@@ -112,12 +118,96 @@ impl DimensionBreakTarget {
     }
 }
 
+/// The crossing geometry kind a [`DimensionBreakSource`] recorded when the gap
+/// was computed.
+///
+/// This is provenance/validation information: the rebuild always reads the
+/// source entity's **current** geometry kind, so a source that is edited into
+/// another supported kind is followed through the new kind, and one edited
+/// into an unsupported kind drops its gaps with a named diagnostic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DimensionBreakSourceKind {
+    /// A `LINE` crossing.
+    Line,
+    /// A `POLYLINE` (straight or bulge-arc segments) crossing.
+    Polyline,
+    /// A `CIRCLE` crossing.
+    Circle,
+    /// An `ARC` crossing.
+    Arc,
+}
+impl DimensionBreakSourceKind {
+    /// The stable payload token.
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::Line => "line",
+            Self::Polyline => "polyline",
+            Self::Circle => "circle",
+            Self::Arc => "arc",
+        }
+    }
+    /// Parse a payload token; `None` for an unknown token.
+    pub fn from_token(token: &str) -> Option<Self> {
+        match token {
+            "line" => Some(Self::Line),
+            "polyline" => Some(Self::Polyline),
+            "circle" => Some(Self::Circle),
+            "arc" => Some(Self::Arc),
+            _ => None,
+        }
+    }
+    /// The crossing kind of a geometry, or `None` when DIMBREAK cannot cross it.
+    pub fn of_geometry(geometry: &SemanticGeometry) -> Option<Self> {
+        match geometry {
+            SemanticGeometry::Line { .. } => Some(Self::Line),
+            SemanticGeometry::Polyline { .. } => Some(Self::Polyline),
+            SemanticGeometry::Circle { .. } => Some(Self::Circle),
+            SemanticGeometry::Arc { .. } => Some(Self::Arc),
+            _ => None,
+        }
+    }
+}
+
+/// One crossing entity a [`DimensionBreak`] gap was computed from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DimensionBreakSource {
+    pub(crate) entity: EntityId,
+    pub(crate) kind: DimensionBreakSourceKind,
+}
+impl DimensionBreakSource {
+    /// Build a source record. The entity id must be non-zero (a persistent
+    /// entity id is 1-based; id 0 cannot address an entity).
+    pub fn new(entity: EntityId, kind: DimensionBreakSourceKind) -> CadResult<Self> {
+        if entity.0 == 0 {
+            return Err(CadError::InvalidInput(
+                "dimension break source: the source entity id must be non-zero".to_string(),
+            ));
+        }
+        Ok(Self { entity, kind })
+    }
+    /// The crossing source entity.
+    pub fn entity(&self) -> EntityId {
+        self.entity
+    }
+    /// The crossing geometry kind recorded when the gap was computed.
+    pub fn kind(&self) -> DimensionBreakSourceKind {
+        self.kind
+    }
+}
+
+/// Upper bound on the crossing sources one gap may record. A gap whose
+/// crossings merge from more sources than this is refused rather than recorded
+/// partially (the payload decoder enforces the same bound).
+pub const MAX_DIMENSION_BREAK_SOURCES: usize = 16;
+
 /// One gap on a linear/aligned dimension line or extension line.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DimensionBreak {
     pub(crate) target: DimensionBreakTarget,
     pub(crate) start: Point3,
     pub(crate) end: Point3,
+    /// The crossing entities this gap follows (empty = static gap).
+    pub(crate) sources: Vec<DimensionBreakSource>,
 }
 impl DimensionBreak {
     /// Build a break gap. Both endpoints must be finite and distinct (the gap
@@ -134,7 +224,12 @@ impl DimensionBreak {
                 "dimension break: the gap must have a positive length".to_string(),
             ));
         }
-        Ok(Self { target, start, end })
+        Ok(Self {
+            target,
+            start,
+            end,
+            sources: Vec::new(),
+        })
     }
     /// The drawn line this gap belongs to.
     pub fn target(&self) -> DimensionBreakTarget {
@@ -152,14 +247,65 @@ impl DimensionBreak {
     pub fn width(&self) -> f64 {
         gap_length(self.start, self.end)
     }
+    /// The crossing sources this gap follows (empty = a static gap).
+    pub fn sources(&self) -> &[DimensionBreakSource] {
+        &self.sources
+    }
+    /// Whether this gap is static (no crossing source; never recomputed).
+    pub fn is_static(&self) -> bool {
+        self.sources.is_empty()
+    }
+    /// Return this gap with the given crossing sources.
+    ///
+    /// Strict: at most [`MAX_DIMENSION_BREAK_SOURCES`], every entity id
+    /// non-zero and no source entity listed twice. The stored list is
+    /// canonicalised to ascending source entity id order.
+    pub fn with_sources(mut self, mut sources: Vec<DimensionBreakSource>) -> CadResult<Self> {
+        validate_break_sources(&sources)?;
+        sources.sort_by_key(|source| source.entity.0);
+        self.sources = sources;
+        Ok(self)
+    }
     /// Transform both gap endpoints by a similarity.
     pub fn transformed(&self, transform: &Transform3) -> Self {
         Self {
             target: self.target,
             start: transform.apply_point(self.start),
             end: transform.apply_point(self.end),
+            // Source entity ids are identity, not geometry: they do not
+            // transform with the dimension.
+            sources: self.sources.clone(),
         }
     }
+}
+
+/// Validate one gap's crossing source list: bounded, non-zero and unique by
+/// source entity.
+pub(crate) fn validate_break_sources(sources: &[DimensionBreakSource]) -> CadResult<()> {
+    if sources.len() > MAX_DIMENSION_BREAK_SOURCES {
+        return Err(CadError::InvalidInput(format!(
+            "dimension break: one gap may follow at most {MAX_DIMENSION_BREAK_SOURCES} crossing \
+             sources; got {}",
+            sources.len()
+        )));
+    }
+    for (index, source) in sources.iter().enumerate() {
+        if source.entity.0 == 0 {
+            return Err(CadError::InvalidInput(
+                "dimension break: a source entity id must be non-zero".to_string(),
+            ));
+        }
+        if sources[..index]
+            .iter()
+            .any(|other| other.entity == source.entity)
+        {
+            return Err(CadError::InvalidInput(format!(
+                "dimension break: source entity {} is listed twice on one gap",
+                source.entity.0
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn gap_length(start: Point3, end: Point3) -> f64 {
@@ -234,6 +380,7 @@ pub(crate) fn validate_line_decorations(
                 "dimension break: the gap must have a positive length".to_string(),
             ));
         }
+        validate_break_sources(&item.sources)?;
         for other in &breaks[..index] {
             if other.target == item.target && gaps_overlap(other, item) {
                 return Err(CadError::InvalidInput(format!(

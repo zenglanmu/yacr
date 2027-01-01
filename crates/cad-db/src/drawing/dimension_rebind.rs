@@ -137,6 +137,152 @@ pub(crate) fn append_dimension_updates(
     for (id, entity) in updates {
         changes.push((id, Some(entity)));
     }
+    // R62: the associative `DIMBREAK` gaps follow their crossing sources. Run
+    // after the association rebuild (which owns non-linear kinds) and append
+    // to the same batch, so the source edit and the recomputed gaps are one
+    // transaction / revision / ChangeSet (and one undo step by construction).
+    append_break_updates(database, changes);
+}
+
+/// Recompute the `DIMBREAK` gaps of every dimension that carries associative
+/// gaps and whose crossing source changed in this batch.
+///
+/// Rules (see `cad_domain::dimension` for the pure gap geometry):
+///
+/// * a static gap (no source list) is never touched;
+/// * a source whose geometry changed (move/stretch/grip/rotate/scale/mirror or
+///   a parametric/constraint rewrite) is re-intersected with the dimension's
+///   **post-batch** drawn dimension/extension lines using the same rule as the
+///   `DIMBREAK` command (fixed 1.0 gap width, overlapping gaps merged, one gap
+///   per target line); a source erased in this batch, or edited into a kind
+///   `DIMBREAK` cannot cross, contributes no gap, so its old gaps are removed;
+/// * a dimension the batch itself rewrites (for example a MOVE of the
+///   dimension together with its source, or a DIMBREAK/DIMJOGLINE edit) is
+///   recomputed from its **post-batch** definition and the post-batch sources,
+///   so a transform is never applied twice and a moved dimension re-crosses its
+///   stationary sources;
+/// * a dimension on a locked or frozen layer is skipped (same rule as the
+///   association rebuild);
+/// * a dimension without associative gaps, or whose recomputed gap list equals
+///   the stored one, is not touched (no row, no revision).
+fn append_break_updates(
+    database: &DrawingDatabase,
+    changes: &mut Vec<(EntityId, Option<DbEntity>)>,
+) {
+    // Geometry-changed, inserted or deleted entity ids in this batch.
+    let touched: BTreeSet<EntityId> = changes
+        .iter()
+        .filter_map(|(id, change)| match (database.entity(*id), change) {
+            (Some(_), None) => Some(*id),
+            (Some(before), Some(after)) => (before.geometry != after.geometry).then_some(*id),
+            (None, Some(_)) => Some(*id),
+            (None, None) => None,
+        })
+        .collect();
+    if touched.is_empty() {
+        return;
+    }
+    // Post-batch view: the staged rows (including the association rebuilds
+    // appended above) win over the stored rows.
+    let staged: BTreeMap<EntityId, Option<DbEntity>> = changes
+        .iter()
+        .map(|(id, change)| (*id, change.clone()))
+        .collect();
+    // (id, post-batch entity, stored entity when staged, in_batch)
+    let mut candidates: Vec<(EntityId, DbEntity, Option<DbEntity>, bool)> = Vec::new();
+    for entity in database.entities() {
+        if staged.contains_key(&entity.id) {
+            continue;
+        }
+        if matches!(&entity.geometry, SemanticGeometry::Dimension(_)) {
+            candidates.push((entity.id, entity.clone(), None, false));
+        }
+    }
+    for (id, change) in &staged {
+        let Some(after) = change else {
+            continue;
+        };
+        if !matches!(&after.geometry, SemanticGeometry::Dimension(_)) {
+            continue;
+        }
+        let old = database.entity(*id).cloned();
+        candidates.push((*id, (*after).clone(), old, true));
+    }
+    candidates.sort_by_key(|(id, ..)| id.0);
+
+    let mut appended: Vec<(EntityId, DbEntity)> = Vec::new();
+    for (id, current, old, in_batch) in candidates {
+        let SemanticGeometry::Dimension(dimension) = &current.geometry else {
+            continue;
+        };
+        if dimension
+            .breaks()
+            .iter()
+            .all(|gap| gap.sources().is_empty())
+        {
+            // Static-only (or no) breaks are never recomputed.
+            continue;
+        }
+        let source_changed = dimension
+            .breaks()
+            .iter()
+            .flat_map(|gap| gap.sources().iter())
+            .any(|source| touched.contains(&source.entity()));
+        let triggered = if in_batch {
+            // A command that rewrites the dimension itself (a direct MOVE/
+            // ROTATE/SCALE, DIMBREAK/DIMJOGLINE edit, ...): recompute from the
+            // post-batch definition, not from the transformed stored gaps.
+            let own_changed = old
+                .as_ref()
+                .is_none_or(|old| old.geometry != current.geometry);
+            own_changed || source_changed
+        } else {
+            source_changed
+        };
+        if !triggered {
+            continue;
+        }
+        let attributes = database.layer_attributes(current.layer);
+        if attributes.locked || attributes.frozen {
+            // The dimension's own layer is locked/frozen: skip the update and
+            // keep the stored gaps untouched (same rule as the association).
+            continue;
+        }
+        let mut post_sources: BTreeMap<EntityId, Option<SemanticGeometry>> = BTreeMap::new();
+        for gap in dimension.breaks() {
+            for source in gap.sources() {
+                post_sources.entry(source.entity()).or_insert_with(|| {
+                    resolve(database, &staged, source.entity())
+                        .map(|entity| entity.geometry.clone())
+                });
+            }
+        }
+        let rebuilt = rebuild_dimension_breaks(dimension, &post_sources);
+        if !rebuilt.changed {
+            continue;
+        }
+        let Ok(after_dimension) = dimension.with_breaks(rebuilt.breaks) else {
+            // A picture-display or otherwise unrepresentable dimension keeps
+            // its stored state rather than being corrupted by a failed rebuild.
+            continue;
+        };
+        if after_dimension == **dimension {
+            continue;
+        }
+        let mut amended = current.clone();
+        amended.geometry = SemanticGeometry::Dimension(Box::new(after_dimension));
+        if in_batch {
+            if let Some(entry) = changes.iter_mut().find(|(changed, _)| *changed == id) {
+                *entry = (id, Some(amended));
+            }
+        } else {
+            appended.push((id, amended));
+        }
+    }
+    appended.sort_by_key(|(id, _)| id.0);
+    for (id, entity) in appended {
+        changes.push((id, Some(entity)));
+    }
 }
 
 /// Post-state lookup for one entity id (the staged batch wins over the stored
