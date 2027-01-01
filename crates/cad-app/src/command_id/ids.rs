@@ -760,6 +760,14 @@ pub enum CommandId {
     SectionView,
     /// `DETAILVIEW` (Work-only): add one circular detail view.
     DetailView,
+    /// `VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]` (Work-only):
+    /// record one detail view of a circular region of a recorded base/projected
+    /// view (`VIEW_DETAIL_<n>` copy rows + viewport + `DETAIL <letter>` label).
+    ViewDetail,
+    /// `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>] [HIDDEN]`
+    /// (Work-only): record one section view of a recorded base/projected view
+    /// (`SECTION_<id>` copy rows + viewport + `SECTION <L>-<L>` label).
+    ViewSection,
     /// `VIEWBASE <DIRECTION> [SCALE <factor>] [HIDDEN]` (Work-only): add one
     /// recorded base view of the selected exact model sources on the active
     /// paper sheet (derived `VIEW_BASE_<n>` copy rows + viewport + label).

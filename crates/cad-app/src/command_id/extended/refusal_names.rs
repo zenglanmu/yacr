@@ -1,9 +1,11 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (298 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (296 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
 //! (`CAMERA`, `XCLIP`, `XEDGES`, `GEOGRAPHICLOCATION` (bounded stored-record
 //! report/SET/RESET in [`crate::app_geographiclocation`]), `VIEWBASE`/
 //! `VIEWPROJ`/`VIEWUPDATE` (the bounded model-document source views in
-//! [`crate::app_drawing_viewbase`]), the refedit set) and ADR-0056's seven
+//! [`crate::app_drawing_viewbase`]; `VIEWDETAIL`/`VIEWSECTION` are now the
+//! recorded model-document detail/section views in the same module), the
+//! refedit set) and ADR-0056's seven
 //! action-recorder names: `REFEDIT`, `-REFEDIT`, `REFSET` and `REFCLOSE` are now the bounded
 //! in-place block-edit session in [`crate::app_refedit`]; `XCLIP` also graduated
 //! to a real display-only block-reference clip; `XEDGES` to the real
@@ -36,7 +38,7 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (298 names: the numbered batches minus the
+        /// One named-refusal command (296 names: the numbered batches minus the
         /// names that graduated to real commands, including `GEOGRAPHICLOCATION`,
         /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `MATBROWSEROPEN` and
         /// `MATEDITOROPEN`).
@@ -303,10 +305,8 @@ refusal_names! {
     DashShademode => "-SHADEMODE" => "-shademode.unsupported: no 3D shaded display mode; VSCURRENT owns the 2D display token",
     Shademode => "SHADEMODE" => "shademode.unsupported: no 3D shaded display mode; VSCURRENT owns the 2D display token",
     Viewcomponent => "VIEWCOMPONENT" => "viewcomponent.unsupported: no 3D model-to-drawing base/detail/section view model",
-    Viewdetail => "VIEWDETAIL" => "viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model",
     Viewdetailstyle => "VIEWDETAILSTYLE" => "viewdetailstyle.unsupported: no 3D model-to-drawing base/detail/section view model",
     Viewedit => "VIEWEDIT" => "viewedit.unsupported: no 3D model-to-drawing base/detail/section view model",
-    Viewsection => "VIEWSECTION" => "viewsection.unsupported: no 3D model-to-drawing base/detail/section view model",
     Viewsectionstyle => "VIEWSECTIONSTYLE" => "viewsectionstyle.unsupported: no 3D model-to-drawing base/detail/section view model",
     Viewsetproj => "VIEWSETPROJ" => "viewsetproj.unsupported: no 3D model-to-drawing base/detail/section view model",
     Viewsketchclose => "VIEWSKETCHCLOSE" => "viewsketchclose.unsupported: no 3D model-to-drawing base/detail/section view model",

@@ -537,6 +537,15 @@ pub(crate) const FORMAT_MINOR_DIMENSION_JOG_BREAK: u32 = 127;
 /// not model the table and would silently drop the records, so the read gate
 /// refuses a lower-minor archive carrying the table.
 pub(crate) const FORMAT_MINOR_DRAWING_VIEW_RECORDS: u32 = 128;
+/// Persisted model-document detail/section view record keys on
+/// `tables/drawing-view-records.json` (minor 129): a `VIEWDETAIL` row adds
+/// `kind: "detail"` + `detail: { center, radius, letter }`, a `VIEWSECTION` row
+/// adds `kind: "section"` + `section: { start, end, angle, letter }`.
+/// Base/projected rows keep the pre-129 keys, so only a table carrying a
+/// detail/section row is stamped 129. A pre-129 reader does not know the keys
+/// and would drop the detail/section parameters, so the read gate refuses a
+/// lower-minor archive carrying one.
+pub(crate) const FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION: u32 = 129;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -643,6 +652,8 @@ const _: () =
 const _: () =
     assert!(FORMAT_MINOR_DIMENSION_JOG_BREAK == FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT + 1);
 const _: () = assert!(FORMAT_MINOR_DRAWING_VIEW_RECORDS == FORMAT_MINOR_DIMENSION_JOG_BREAK + 1);
+const _: () =
+    assert!(FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION == FORMAT_MINOR_DRAWING_VIEW_RECORDS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -688,8 +699,16 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // Persisted model-document source-view records are the newest tier (128):
-    // a pre-127 reader does not model `tables/drawing-view-records.json` and
+    // Persisted model-document detail/section view record keys are the newest
+    // tier (129): a pre-129 reader refuses the unknown `kind`/`detail`/
+    // `section` keys and would drop the detail/section parameters, so any
+    // document whose records table carries one is stamped here. A table with
+    // only base/projected rows keeps the lower minor-128 tier.
+    if snapshot.has_drawing_view_detail_section_records() {
+        return FORMAT_MINOR_DRAWING_VIEW_DETAIL_SECTION;
+    }
+    // Persisted model-document source-view records are the next tier (128):
+    // a pre-128 reader does not model `tables/drawing-view-records.json` and
     // would drop the recorded views, so any document carrying the table is
     // stamped here. A document without source views omits the table and keeps
     // its lower minor.

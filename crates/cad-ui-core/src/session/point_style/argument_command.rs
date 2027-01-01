@@ -611,6 +611,8 @@ impl CadSession {
             "VIEWPROJ" => self.viewproj_argument(argument, text),
             "SECTIONVIEW" => self.sectionview_argument(argument, text),
             "DETAILVIEW" => self.detailview_argument(argument, text),
+            "VIEWDETAIL" => self.viewdetail_argument(argument, text),
+            "VIEWSECTION" => self.viewsection_argument(argument, text),
             "DRAWNOTE" => self.drawnote_argument(argument, text),
             "BALLOON" => self.balloon_argument(argument, text),
             "BALLOONSTACK" => self.balloonstack_argument(argument, text),

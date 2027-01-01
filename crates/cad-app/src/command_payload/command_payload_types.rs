@@ -471,6 +471,12 @@ pub enum CommandPayload {
     /// `VIEWPROJ <direction> [SCALE <factor>] [HIDDEN]`: one recorded projected
     /// view re-derived from the parent view's recorded source entities.
     ViewProjection(crate::ViewProjInput),
+    /// `VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]`: one recorded
+    /// detail view of a circular region of a recorded base/projected view.
+    ViewDetail(crate::ViewDetailInput),
+    /// `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>] [HIDDEN]`:
+    /// one recorded section view of a recorded base/projected view.
+    ViewSection(crate::ViewSectionInput),
     Make2D(crate::Make2DInput),
     /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
     /// `[PATTERN ANSI31|ANSI32|ANSI37]`: one flat section view with an optional

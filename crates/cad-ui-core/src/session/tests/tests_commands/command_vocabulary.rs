@@ -239,6 +239,8 @@ command_selector_contract! {
     DrawView => "DRAWVIEW",
     SectionView => "SECTIONVIEW",
     DetailView => "DETAILVIEW",
+    ViewDetail => "VIEWDETAIL",
+    ViewSection => "VIEWSECTION",
     ViewBase => "VIEWBASE",
     ViewProjection => "VIEWPROJ",
     ViewUpdate => "VIEWUPDATE",

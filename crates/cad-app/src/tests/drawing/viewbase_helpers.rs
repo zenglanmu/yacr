@@ -216,6 +216,41 @@ pub(crate) fn huge_edges_body(id: u128) -> DbEntity {
     exact_body(id, brep, box_mesh(), 3)
 }
 
+/// An exact body with `count` disjoint model-X-parallel line edges at x = 1
+/// (`(1, 2i, 0)-(1, 2i+1, 0)`): a TOP view keeps every edge as one row, so
+/// `count = 4999` plus one CIRCLE source fills the 5000-row budget exactly and
+/// a VIEWDETAIL border circle / a crossing sample pushes a derived view over it.
+pub(crate) fn line_edges_body(id: u128, count: usize) -> DbEntity {
+    let edges: Vec<BrepCurve> = (0..count)
+        .map(|index| BrepCurve::Line {
+            start: p3(1.0, index as f64 * 2.0, 0.0),
+            end: p3(1.0, index as f64 * 2.0 + 1.0, 0.0),
+        })
+        .collect();
+    let face = BrepFace {
+        id: 0,
+        surface: BrepSurface::Plane {
+            origin: p3(0.0, 0.0, 0.0),
+            normal: p3(0.0, 0.0, 1.0),
+            u_dir: p3(1.0, 0.0, 0.0),
+        },
+        reversed: false,
+        loops: vec![BrepLoop { edges }],
+        tolerance: None,
+        domain: None,
+    };
+    let brep = BrepData {
+        shells: vec![BrepShell {
+            id: 0,
+            faces: vec![face],
+        }],
+        placement: None,
+        tolerance: None,
+        kernel_record: None,
+    };
+    exact_body(id, brep, box_mesh(), 1)
+}
+
 pub(crate) fn viewbase_input(direction: &str, scale: f64, hidden: bool) -> CommandPayload {
     CommandPayload::ViewBase(crate::ViewBaseInput {
         direction: direction.into(),

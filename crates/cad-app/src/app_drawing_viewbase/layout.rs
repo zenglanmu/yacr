@@ -115,7 +115,7 @@ fn highest_view_number(drawing: &DrawingDatabase) -> u32 {
     let mut highest = 0u32;
     for layer in drawing.layers() {
         let upper = layer.name.to_ascii_uppercase();
-        for prefix in ["VIEW_BASE_", "VIEW_PROJ_"] {
+        for prefix in ["VIEW_BASE_", "VIEW_PROJ_", "VIEW_DETAIL_"] {
             let Some(rest) = upper.strip_prefix(prefix) else {
                 continue;
             };
@@ -213,6 +213,13 @@ pub(crate) fn placement(
     records: &BTreeMap<(DocumentId, LayoutId, LayerId), SourceViewRecord>,
     command_name: &str,
 ) -> cad_domain::CadResult<Placement> {
+    let code_prefix = if command_name == "VIEWDETAIL" {
+        "viewdetail"
+    } else if command_name == "VIEWSECTION" {
+        "viewsection"
+    } else {
+        "viewbase"
+    };
     let cad_domain::SpaceId::Paper(layout_id) = session.active_space else {
         return Err(invalid(
             "drawing.no_sheet",
@@ -236,7 +243,7 @@ pub(crate) fn placement(
     let active = active_layout_records(records, drawing, command.document, layout_id);
     if layout.viewports.len() != active.len() + 1 {
         return Err(invalid(
-            "viewbase.layout",
+            &format!("{code_prefix}.layout"),
             format!(
                 "{command_name} needs a sheet whose only views are the initial sheet view and \
                  recorded source views; other DRAWVIEW/SECTIONVIEW/DETAILVIEW layouts are not \
@@ -246,7 +253,7 @@ pub(crate) fn placement(
     }
     if active.len() >= MAX_SOURCE_VIEWS {
         return Err(invalid(
-            "viewbase.view_limit",
+            &format!("{code_prefix}.view_limit"),
             format!(
                 "this build supports at most {MAX_SOURCE_VIEWS} recorded source views per sheet"
             ),

@@ -67,8 +67,17 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
-    // Persisted model-document source-view records are the newest tier (128):
-    // a pre-127 reader does not model `tables/drawing-view-records.json` and
+    // Persisted model-document detail/section view record keys are the newest
+    // tier (129): a pre-129 reader refuses the unknown `kind`/`detail`/
+    // `section` keys and would drop the detail/section parameters. Checked
+    // before the minor-128 table gate so a lower-minor archive carrying one
+    // reports the 129 tier.
+    super::drawing_view_detail_section_gate::reject_view_detail_section_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
+    // Persisted model-document source-view records are the next tier (128):
+    // a pre-128 reader does not model `tables/drawing-view-records.json` and
     // would silently drop the `VIEWBASE`/`VIEWPROJ` records. Refuse instead
     // (ADR-0037 D11/D13).
     super::drawing_view_records_gate::reject_view_records_below_minor(

@@ -1,4 +1,3 @@
-
 impl super::super::CadSession {
     pub(crate) fn drawtitle_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let trimmed = argument.trim_start();
@@ -412,7 +411,15 @@ fn parse_source_view_argument(
     let direction_index = parts.iter().position(|word| {
         matches!(
             word.to_ascii_uppercase().as_str(),
-            "FRONT" | "BACK" | "LEFT" | "RIGHT" | "TOP" | "BOTTOM" | "ISO" | "DIMETRIC" | "TRIMETRIC"
+            "FRONT"
+                | "BACK"
+                | "LEFT"
+                | "RIGHT"
+                | "TOP"
+                | "BOTTOM"
+                | "ISO"
+                | "DIMETRIC"
+                | "TRIMETRIC"
         )
     });
     let Some(direction_index) = direction_index else {
@@ -428,7 +435,15 @@ fn parse_source_view_argument(
         .any(|(_, word)| {
             matches!(
                 word.to_ascii_uppercase().as_str(),
-                "FRONT" | "BACK" | "LEFT" | "RIGHT" | "TOP" | "BOTTOM" | "ISO" | "DIMETRIC" | "TRIMETRIC"
+                "FRONT"
+                    | "BACK"
+                    | "LEFT"
+                    | "RIGHT"
+                    | "TOP"
+                    | "BOTTOM"
+                    | "ISO"
+                    | "DIMETRIC"
+                    | "TRIMETRIC"
             )
         })
     {
@@ -523,6 +538,208 @@ impl super::super::CadSession {
                 scale,
                 hidden,
             }),
+        )
+    }
+}
+
+/// `VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]`: three finite
+/// parent-view coordinates followed by optional `SCALE <factor>` (finite,
+/// `(0, 1000]`, default `1.0`) and a standalone `HIDDEN` token, each at most
+/// once and in any order. The host owns the radius range, the parent-view
+/// lookup, the empty/budget refusals and the symbol/layer allocation.
+fn parse_viewdetail_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::ViewDetailInput, String> {
+    let refused = || {
+        format!(
+            "viewdetail.argument: VIEWDETAIL takes <x> <y> <radius> [SCALE <factor>] [HIDDEN]; \
+             got {text}"
+        )
+    };
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() < 3 {
+        return Err(refused());
+    }
+    let mut numbers = [0.0_f64; 3];
+    for (slot, word) in numbers.iter_mut().zip(&parts[..3]) {
+        let Ok(value) = word.parse::<f64>() else {
+            return Err(refused());
+        };
+        if !value.is_finite() {
+            return Err(refused());
+        }
+        *slot = value;
+    }
+    let mut scale = 1.0;
+    let mut seen_scale = false;
+    let mut hidden = false;
+    let mut index = 3;
+    while index < parts.len() {
+        let keyword = parts[index];
+        if keyword.eq_ignore_ascii_case("HIDDEN") {
+            if hidden {
+                return Err(refused());
+            }
+            hidden = true;
+            index += 1;
+            continue;
+        }
+        let Some(word) = parts.get(index + 1).copied() else {
+            return Err(refused());
+        };
+        if keyword.eq_ignore_ascii_case("SCALE") {
+            if seen_scale {
+                return Err(refused());
+            }
+            seen_scale = true;
+            let Ok(factor) = word.parse::<f64>() else {
+                return Err(format!(
+                    "viewdetail.scale: the view scale must be a number; got {word:?}"
+                ));
+            };
+            if !(factor.is_finite() && factor > 0.0 && factor <= 1000.0) {
+                return Err(format!(
+                    "viewdetail.scale: the view scale must be finite, greater than 0 and at \
+                     most 1000; got {factor}"
+                ));
+            }
+            scale = factor;
+        } else {
+            return Err(refused());
+        }
+        index += 2;
+    }
+    Ok(cad_app::ViewDetailInput {
+        center: [numbers[0], numbers[1]],
+        radius: numbers[2],
+        scale,
+        hidden,
+    })
+}
+
+/// `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>] [HIDDEN]`:
+/// four finite parent-view cut-line coordinates followed by optional
+/// `ANGLE <deg>` (finite, default 0), `SCALE <factor>` (finite, `(0, 1000]`,
+/// default `1.0`) and a standalone `HIDDEN` token, each at most once and in
+/// any order. The host owns the distinct-endpoint check, the parent-view
+/// lookup, the empty/budget refusals and the layer allocation.
+fn parse_viewsection_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::ViewSectionInput, String> {
+    let refused = || {
+        format!(
+            "viewsection.argument: VIEWSECTION takes <x1> <y1> <x2> <y2> [ANGLE <deg>] \
+             [SCALE <factor>] [HIDDEN]; got {text}"
+        )
+    };
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() < 4 {
+        return Err(refused());
+    }
+    let mut numbers = [0.0_f64; 4];
+    for (slot, word) in numbers.iter_mut().zip(&parts[..4]) {
+        let Ok(value) = word.parse::<f64>() else {
+            return Err(refused());
+        };
+        if !value.is_finite() {
+            return Err(refused());
+        }
+        *slot = value;
+    }
+    let mut angle_deg = 0.0;
+    let mut scale = 1.0;
+    let mut seen_angle = false;
+    let mut seen_scale = false;
+    let mut hidden = false;
+    let mut index = 4;
+    while index < parts.len() {
+        let keyword = parts[index];
+        if keyword.eq_ignore_ascii_case("HIDDEN") {
+            if hidden {
+                return Err(refused());
+            }
+            hidden = true;
+            index += 1;
+            continue;
+        }
+        let Some(word) = parts.get(index + 1).copied() else {
+            return Err(refused());
+        };
+        if keyword.eq_ignore_ascii_case("ANGLE") {
+            if seen_angle {
+                return Err(refused());
+            }
+            seen_angle = true;
+            let Ok(angle) = word.parse::<f64>() else {
+                return Err(format!(
+                    "viewsection.angle: ANGLE must be a finite number of degrees; got {word:?}"
+                ));
+            };
+            if !angle.is_finite() {
+                return Err(format!(
+                    "viewsection.angle: ANGLE must be a finite number of degrees; got {word:?}"
+                ));
+            }
+            angle_deg = angle;
+        } else if keyword.eq_ignore_ascii_case("SCALE") {
+            if seen_scale {
+                return Err(refused());
+            }
+            seen_scale = true;
+            let Ok(factor) = word.parse::<f64>() else {
+                return Err(format!(
+                    "viewsection.scale: the view scale must be a number; got {word:?}"
+                ));
+            };
+            if !(factor.is_finite() && factor > 0.0 && factor <= 1000.0) {
+                return Err(format!(
+                    "viewsection.scale: the view scale must be finite, greater than 0 and at \
+                     most 1000; got {factor}"
+                ));
+            }
+            scale = factor;
+        } else {
+            return Err(refused());
+        }
+        index += 2;
+    }
+    Ok(cad_app::ViewSectionInput {
+        start: [numbers[0], numbers[1]],
+        end: [numbers[2], numbers[3]],
+        angle_deg,
+        scale,
+        hidden,
+    })
+}
+
+impl super::super::CadSession {
+    /// `VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]`: record one
+    /// detail view of a circular region of a recorded base/projected view.
+    pub(crate) fn viewdetail_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = match parse_viewdetail_argument(argument, text) {
+            Ok(parsed) => parsed,
+            Err(reason) => return self.refuse_argument(reason),
+        };
+        self.dispatch_typed_argument(
+            "VIEWDETAIL",
+            cad_app::CommandId::ViewDetail,
+            cad_app::CommandPayload::ViewDetail(input),
+        )
+    }
+
+    /// `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>]
+    /// [HIDDEN]`: record one section view of a recorded base/projected view.
+    pub(crate) fn viewsection_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = match parse_viewsection_argument(argument, text) {
+            Ok(parsed) => parsed,
+            Err(reason) => return self.refuse_argument(reason),
+        };
+        self.dispatch_typed_argument(
+            "VIEWSECTION",
+            cad_app::CommandId::ViewSection,
+            cad_app::CommandPayload::ViewSection(input),
         )
     }
 }

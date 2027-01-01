@@ -353,6 +353,8 @@ impl CommandId {
                 | Self::ViewUpdate
                 | Self::SectionView
                 | Self::DetailView
+                | Self::ViewDetail
+                | Self::ViewSection
                 | Self::DrawNote
                 | Self::Balloon
                 | Self::BalloonStack

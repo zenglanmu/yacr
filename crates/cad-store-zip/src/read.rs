@@ -285,6 +285,7 @@ mod dimension_arc_jog_gate;
 mod dimension_assoc_gate;
 mod dimension_jog_break_gate;
 mod dimension_text_format_gate;
+mod drawing_view_detail_section_gate;
 mod drawing_view_records_gate;
 mod drawing_view_rotations_gate;
 mod dynamic_block_instance_parameters_gate;

@@ -632,6 +632,13 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "DRAWVIEW",
     "SECTIONVIEW",
     "DETAILVIEW",
+    // Round-61 model-document detail/section views: `VIEWDETAIL <x> <y>
+    // <radius> [SCALE <factor>] [HIDDEN]` and `VIEWSECTION <x1> <y1> <x2> <y2>
+    // [ANGLE <deg>] [SCALE <factor>] [HIDDEN]` (inserted right after DETAILVIEW
+    // in the middle of the table so no tail row's relative offset from the end
+    // moves).
+    "VIEWDETAIL",
+    "VIEWSECTION",
     "FEATUREEDIT",
     "FEATURESUPPRESS",
     "FEATUREUNSUPPRESS",

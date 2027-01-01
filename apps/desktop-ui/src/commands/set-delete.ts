@@ -425,6 +425,64 @@ export function isViewProjArgument(argument: string): boolean {
   return isSourceViewArgument(argument, SOURCE_VIEW_DIRECTIONS);
 }
 
+function isDerivedViewArgument(argument: string, coordinates: number, allowAngle: boolean): boolean {
+  const parts = tokens(argument);
+  if (parts.length < coordinates) return false;
+  for (const word of parts.slice(0, coordinates)) {
+    if (!isFiniteDecimal(word)) return false;
+  }
+  let seenScale = false;
+  let seenHidden = false;
+  let seenAngle = false;
+  let index = coordinates;
+  while (index < parts.length) {
+    const keyword = parts[index].toUpperCase();
+    if (keyword === 'HIDDEN') {
+      if (seenHidden) return false;
+      seenHidden = true;
+      index += 1;
+      continue;
+    }
+    if (index + 1 >= parts.length) return false;
+    const valueText = parts[index + 1];
+    if (keyword === 'SCALE') {
+      if (seenScale || !isFiniteDecimal(valueText)) return false;
+      seenScale = true;
+      const scale = Number(valueText);
+      if (!(scale > 0 && scale <= 1000)) return false;
+    } else if (allowAngle && keyword === 'ANGLE') {
+      if (seenAngle || !isFiniteDecimal(valueText)) return false;
+      seenAngle = true;
+    } else {
+      return false;
+    }
+    index += 2;
+  }
+  return true;
+}
+
+/**
+ * `VIEWDETAIL <x> <y> <radius> [SCALE <factor>] [HIDDEN]`: three finite
+ * parent-view coordinates followed by optional `SCALE` in `(0, 1000]` and an
+ * optional standalone `HIDDEN` token, each at most once in any order. The host
+ * owns the radius range, the parent-view lookup and the empty/budget refusals.
+ * Mirrors `drawtitle_argument_drawdim.rs::parse_viewdetail_argument`.
+ */
+export function isViewDetailArgument(argument: string): boolean {
+  return isDerivedViewArgument(argument, 3, false);
+}
+
+/**
+ * `VIEWSECTION <x1> <y1> <x2> <y2> [ANGLE <deg>] [SCALE <factor>] [HIDDEN]`:
+ * four finite parent-view cut-line coordinates followed by optional finite
+ * `ANGLE`, `SCALE` in `(0, 1000]` and a standalone `HIDDEN` token, each at most
+ * once in any order. Mirrors
+ * `drawtitle_argument_drawdim.rs::parse_viewsection_argument`.
+ */
+export function isViewSectionArgument(argument: string): boolean {
+  return isDerivedViewArgument(argument, 4, true);
+}
+
 /**
  * `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]
  * [VIEWSCALE <factor>] [PATTERN ANSI31|ANSI32|ANSI37]`: four finite model
@@ -504,4 +562,4 @@ export function isDetailViewArgument(argument: string): boolean {
   if (boundary === null || boundary.length !== 3) return false;
   return boundary.every(isFiniteDecimal);
 }
-export { CONTROL, SWEEP_TWIST_MAX_DEGREES, U32_MAX, U64_MAX, byteLength, detailBoundaryWithScale, isBomKey, isFiniteDecimal, isPositiveFiniteDecimal, isPositiveItem, parseUnsigned, splitWhitespaceLimit };
+export { CONTROL, SWEEP_TWIST_MAX_DEGREES, U32_MAX, U64_MAX, byteLength, detailBoundaryWithScale, isBomKey, isFiniteDecimal, isPositiveFiniteDecimal, isPositiveItem, isViewDetailArgument, isViewSectionArgument, parseUnsigned, splitWhitespaceLimit };
